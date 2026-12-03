@@ -3,7 +3,7 @@ import React, { createContext, useState, useEffect, useContext } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { resolveColor } from '@/lib/colors';
 import { mapCartItemsToWixLineItems as mapWixCartItems } from '@/lib/wixCartItems';
-import { createVerifiedCheckout, verifyCheckout, enrichCheckout, createCheckoutRedirectSession } from '@/lib/wixCheckout';
+import { createVerifiedCheckout, verifyCheckout, enrichCheckout, createCheckoutRedirectSession, isCouponRejection } from '@/lib/wixCheckout';
 
 const getWixClient = async () => {
   const { wixClient, staticWixClient, resetWixTokens, isWixAuthError, isWixConflictError } = await import('@/lib/wix');
@@ -728,7 +728,7 @@ export const CartProvider = ({ children }) => {
       setCouponError(t('coupon.noLongerApplies', { code }));
     } catch (err) {
       const appCode = err?.details?.applicationError?.code || '';
-      if (appCode.startsWith('ERROR_COUPON')) {
+      if (isCouponRejection(err)) {
         setAppliedCoupon(prev => (prev && prev.code === code ? null : prev));
         setCouponError(appCode === 'ERROR_COUPON_EXPIRED'
           ? t('coupon.expiredCode', { code })
@@ -785,7 +785,10 @@ export const CartProvider = ({ children }) => {
         errorMsg = t('coupon.expired');
       } else if (appCode === 'ERROR_COUPON_MINIMUM_SUBTOTAL_NOT_REACHED') {
         errorMsg = t('coupon.minSubtotal');
-      } else if (appCode.startsWith('ERROR_COUPON')) {
+      } else if (appCode === 'ERROR_INVALID_PRODUCT_QUANTITY') {
+        // E.g. "buy 2, get 1": the cart does not yet hold enough qualifying items.
+        errorMsg = t('coupon.notEnoughItems');
+      } else if (isCouponRejection(err)) {
         errorMsg = t('coupon.invalid');
       }
       setCouponError(errorMsg);

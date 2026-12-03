@@ -46,6 +46,15 @@ export const assertCheckoutMatches = (checkout, expectedItems) => {
   return checkout;
 };
 
+// Wix rejects a coupon with an ERROR_COUPON_* code, or, for rules like "buy 2, get 1",
+// with another application error whose message says the coupon cannot be applied
+// (e.g. ERROR_INVALID_PRODUCT_QUANTITY). Network errors and other hiccups are not rejections.
+export const isCouponRejection = (err) => {
+  const appCode = err?.details?.applicationError?.code || '';
+  if (appCode.startsWith('ERROR_COUPON') || appCode === 'ERROR_INVALID_PRODUCT_QUANTITY') return true;
+  return Boolean(appCode) && /coupon cannot be applied/i.test(err?.message || '');
+};
+
 export const createVerifiedCheckout = async (wixClient, lineItems) => {
   if (!lineItems?.length) throw customerError('Handlekurven er tom.', 'checkout.errEmptyCart');
   cartContents(lineItems);
