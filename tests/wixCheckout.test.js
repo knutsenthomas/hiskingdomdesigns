@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapCartItemsToWixLineItems } from '../src/lib/wixCartItems.js';
-import { assertCheckoutMatches, createVerifiedCheckout, verifyCheckout } from '../src/lib/wixCheckout.js';
+import { assertCheckoutMatches, createVerifiedCheckout, verifyCheckout, isCouponRejection } from '../src/lib/wixCheckout.js';
 
 const product = {
   manageVariants: false,
@@ -255,4 +255,14 @@ test('gift card remains an SDK options argument and preserves buyer details', as
   assert.equal(calls[0].payload.buyerInfo.email, 'checkout-test@example.com');
   assert.equal(calls[1].options.giftCardCode, 'TEST-GIFT');
   assert.deepEqual(calls[1].payload, {});
+});
+
+test('isCouponRejection treats Wix coupon rejections as rejections, not hiccups', () => {
+  const wixError = (code, message) => Object.assign(new Error(message), { details: { applicationError: { code } } });
+  // "Buy 2, get 1" with too few qualifying items left in the cart.
+  assert.equal(isCouponRejection(wixError('ERROR_INVALID_PRODUCT_QUANTITY', 'coupon cannot be applied: 2')), true);
+  assert.equal(isCouponRejection(wixError('ERROR_COUPON_EXPIRED', 'coupon cannot be applied: expired')), true);
+  assert.equal(isCouponRejection(wixError('ERROR_SOMETHING_NEW', 'coupon cannot be applied: X')), true);
+  assert.equal(isCouponRejection(new Error('Failed to fetch')), false);
+  assert.equal(isCouponRejection(wixError('ERROR_SERVER', 'internal error')), false);
 });

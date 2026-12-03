@@ -350,7 +350,7 @@ export default function Cart() {
               {appliedCoupon && (
                 <p className="text-[11px] text-emerald-600 font-semibold mt-1 flex items-center gap-1">
                   <span className="material-symbols-outlined text-[12px] font-bold">done</span>
-                  {t('cart.couponApplied', { amount: appliedCoupon.discount })}
+                  {t('cart.couponApplied', { amount: formatPrice(appliedCoupon.discount) })}
                 </p>
               )}
             </div>
