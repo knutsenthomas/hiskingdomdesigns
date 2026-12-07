@@ -612,8 +612,9 @@ const cleanAndTranslateName = (originalName, lang, product = {}) => {
   if (englishTextMatch) name = name.replace(englishTextMatch[0], '');
 
   // Extract size/age/volume (preventing type keywords like stickers from matching as size value)
-  const sizeRegex = /str\.\s*([a-z0-9\-]+)/i || /size\s+(?!stickers|t-shirt|tshirt|hoodie|sweatshirt|mug|cup|glassbrikker|koppeunderlag|bottle|totebag|poster|wristband)(\b[a-z0-9\-]+)/i;
-  let sizeMatch = name.match(sizeRegex);
+  const norwegianSize = /str\.\s*([a-z0-9-]+)/i;
+  const englishSize = /size\s+(?!stickers|t-shirt|tshirt|hoodie|sweatshirt|mug|cup|glassbrikker|koppeunderlag|bottle|totebag|poster|wristband)(\b[a-z0-9-]+)/i;
+  let sizeMatch = name.match(norwegianSize) || name.match(englishSize);
   let sizeVal = sizeMatch ? sizeMatch[1].toUpperCase() : null;
   if (sizeMatch) name = name.replace(sizeMatch[0], '');
 
@@ -763,13 +764,13 @@ const cleanAndTranslateName = (originalName, lang, product = {}) => {
   });
 
   // Clean trailing spaces and separators from baseName
-  baseName = baseName.trim().replace(/[\s\-\|,\(\)]+$/, '').trim();
+  baseName = baseName.trim().replace(/[\s\-|,()]+$/, '').trim();
   // Clean empty parentheses/brackets
   baseName = baseName.replace(/\(\s*\)/g, '').replace(/\[\s*\]/g, '').replace(/\s+/g, ' ').trim();
 
   // If baseName becomes empty, fallback to a sensible portion of original name
   if (!baseName || baseName.length < 2) {
-    baseName = originalName.split(/str\./i)[0].split(/\d+/)[0].trim().replace(/[\s\-\|,\(\)]+$/, '').trim();
+    baseName = originalName.split(/str\./i)[0].split(/\d+/)[0].trim().replace(/[\s\-|,()]+$/, '').trim();
   }
 
   // 5. Translate base design name if it has a match
@@ -937,7 +938,7 @@ const cleanAndTranslateName = (originalName, lang, product = {}) => {
     if (!word) return '';
     if (/[0-9]/.test(word) || word === 'II' || word === 'III') return word;
     // Keep sizes like S, M, L, XL, XS in uppercase
-    if (/^[A-Z\-]+$/.test(word) && word.length <= 4) return word;
+    if (/^[A-Z-]+$/.test(word) && word.length <= 4) return word;
     const lowerWord = word.toLowerCase();
     if (['på', 'ny', 'til', 'i', 'og', 'med', 'de', 'el', 'la', 'y', 'sobre', 'en', 'of', 'the', 'in', 'and'].includes(lowerWord)) {
       return lowerWord;
@@ -1036,7 +1037,7 @@ const cleanAndTranslateDesc = (desc, lang) => {
       { en: /\bsustainable paper: fsc-certified or equivalent for sustainability\.?/gi, no: 'Bærekraftig papir: FSC-sertifisert eller tilsvarende for bærekraft.' },
 
       // Generelle linjer
-      { en: /\bdesigned by ([^,.\-]+) for his kingdom designs(,\s*[a-zA-Z]+\s*\d{4})?\.?/gi, no: 'Designet av $1 for His Kingdom Designs.' },
+      { en: /\bdesigned by ([^,.-]+) for his kingdom designs(,\s*[a-zA-Z]+\s*\d{4})?\.?/gi, no: 'Designet av $1 for His Kingdom Designs.' },
       { en: /\bdesigned by Jaana Särg-Raani for His Kingdom Designs(,\s*[a-zA-Z]+\s*\d{4})?\.?/gi, no: 'Designet av Jaana Särg-Raani for His Kingdom Designs.' },
       { en: /\bworld wide shipping\.?/gi, no: 'Global frakt.' },
       { en: /\bglobal shipping, including oceania, us & ca\.?/gi, no: 'Global frakt, inkludert Oseania, USA og Canada.' },
@@ -1113,7 +1114,7 @@ const cleanAndTranslateDesc = (desc, lang) => {
       { en: /\bsustainable paper: fsc-certified or equivalent for sustainability\.?/gi, es: 'Papel sostenible: Certificado FSC o equivalente para la sostenibilidad.' },
 
       // Generelle linjer
-      { en: /\bdesigned by ([[^,.\-]+) for his kingdom designs(,\s*[a-zA-Z]+\s*\d{4})?\.?/gi, es: 'Diseñado por $1 para His Kingdom Designs.' },
+      { en: /\bdesigned by ([[^,.-]+) for his kingdom designs(,\s*[a-zA-Z]+\s*\d{4})?\.?/gi, es: 'Diseñado por $1 para His Kingdom Designs.' },
       { en: /\bdesigned by Jaana Särg-Raani for His Kingdom Designs(,\s*[a-zA-Z]+\s*\d{4})?\.?/gi, es: 'Diseñado por Jaana Särg-Raani para His Kingdom Designs.' },
       { en: /\bworld wide shipping\.?/gi, es: 'Envío mundial.' },
       { en: /\bglobal shipping, including oceania, us & ca\.?/gi, es: 'Envío mundial, incluidos Oceanía, EE. UU. y Canadá.' },

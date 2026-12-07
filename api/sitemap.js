@@ -2,7 +2,7 @@ import { loadCatalog } from '../server/catalog.js';
 import { canonicalCategoryPath } from '../src/lib/seoCanonical.js';
 
 const DOMAIN = 'https://hiskingdomdesigns.no';
-const WIX_CLIENT_ID = '82b2b70d-fb70-4b76-abfd-a2a70f38ac06';
+
 
 // Date of the last site-wide change to the server-rendered page content.
 // Bump this when templates change for every page, so Google recrawls them.

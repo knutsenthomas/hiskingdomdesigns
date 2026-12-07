@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { translations, SLUG_ALIASES } from '@/lib/translations';
@@ -90,7 +90,7 @@ export default function CmsText({
   }
 
   const elementRef = useRef(null);
-  const [localText, setLocalText] = useState(rawText);
+  const [, setLocalText] = useState(rawText);
 
   // Sync state if CMS changes externally
   useEffect(() => {

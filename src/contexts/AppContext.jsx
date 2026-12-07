@@ -1,3 +1,4 @@
+import { isAnalyticsAdmin } from '@/lib/analyticsIdentity';
 import { memoryCache } from '@/lib/memoryCache';
 import { categorySlugForName, productTaxonomy, isProductOceaniaExclusive } from '@/lib/catalogSelection';
 export { isProductOceaniaExclusive } from '@/lib/catalogSelection';
@@ -239,61 +240,38 @@ export const AppProvider = ({ children }) => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
+    let generation = 0;
     const handleAuthChange = async () => {
-      const wixClient = await getWixClient();
-      const logged = wixClient.auth.loggedIn();
-      setIsLoggedIn(logged);
-      if (logged) {
+      const current = ++generation;
+      window.SitePrivacy?.setAnalyticsIdentity(false, false);
+      try {
+        const wixClient = await getWixClient();
+        if (current !== generation) return;
+        const logged = wixClient.auth.loggedIn();
+        setIsLoggedIn(logged);
+        const result = logged ? await wixClient.members.getCurrentMember({ fieldsets: ['FULL'] }) : null;
+        if (current !== generation) return;
+        // A failed or incomplete member lookup must never enable analytics.
+        if (logged && !result?.member) return;
+        const currentMember = result?.member || null;
+        const admin = isAnalyticsAdmin(currentMember);
+        window.SitePrivacy?.setAnalyticsIdentity(true, admin);
+        setMember(currentMember);
         try {
-          const res = await wixClient.members.getCurrentMember({ fieldsets: ['FULL'] });
-          if (res && res.member) {
-            setMember(res.member);
-            
-            // Sync admin role to localStorage defensively
-            const ADMIN_EMAILS = [
-              'knutsenthomas@gmail.com',
-              'thomas@hiskingdomministry.no',
-              'thomas@hiskingdomministry',
-              'hildekarin@gmail.com',
-              'hildekarin@hiskingdomministry.no',
-              'thomas@tk-design.no'
-            ];
-            const ADMIN_MEMBER_IDS = [
-              '18cf516e-0caa-430c-9bb5-6150854fcd6f' // Thomas Knutsen
-            ];
-
-            // Helper to get email
-            const getEmail = (m) => {
-              if (!m) return '';
-              if (m.loginEmail) return m.loginEmail;
-              const cdEmails = m.contactDetails?.emails || [];
-              if (cdEmails[0]) return typeof cdEmails[0] === 'object' ? cdEmails[0].email : cdEmails[0];
-              const cEmails = m.contact?.emails || [];
-              if (cEmails[0]) return typeof cEmails[0] === 'object' ? cEmails[0].email : cEmails[0];
-              return m.contactDetails?.email || m.contact?.email || '';
-            };
-
-            const email = getEmail(res.member).toLowerCase();
-            const memberId = res.member._id;
-
-            if (ADMIN_MEMBER_IDS.includes(memberId) || (email && ADMIN_EMAILS.includes(email))) {
-              localStorage.setItem('hkm-user-role', 'admin');
-            } else {
-              localStorage.removeItem('hkm-user-role');
-            }
-          }
-        } catch (e) {
-          console.error('Failed to get current member in AppContext:', e);
-        }
-      } else {
-        setMember(null);
-        localStorage.removeItem('hkm-user-role');
+          if (admin) localStorage.setItem('hkm-user-role', 'admin');
+          else localStorage.removeItem('hkm-user-role');
+        } catch (_) { /* Account and privacy state do not depend on browser storage. */ }
+      } catch (e) {
+        // Keep analytics blocked when identity cannot be established; shopping remains available.
+        console.warn('Account identity check unavailable:', e);
       }
     };
-
     handleAuthChange();
     window.addEventListener('wix-auth-change', handleAuthChange);
-    return () => window.removeEventListener('wix-auth-change', handleAuthChange);
+    return () => {
+      generation++;
+      window.removeEventListener('wix-auth-change', handleAuthChange);
+    };
   }, []);
 
   // Wishlist States
@@ -403,12 +381,12 @@ export const AppProvider = ({ children }) => {
     return wishlist.some(p => p.id === productId);
   };
 
-  const showToast = (message) => {
+  const showToast = React.useCallback((message) => {
     setToastMessage(message);
     setTimeout(() => {
       setToastMessage(null);
     }, 4000);
-  };
+  }, []);
 
   // Update CMS Content with resilient Firestore persistence and auto-translation
   const updateCmsContent = async (slug, value, options = { autoTranslate: true }) => {
@@ -905,7 +883,7 @@ export const AppProvider = ({ children }) => {
       'finnes', 'skjer', 'hvordan', 'opp', 'ut', 'inn', 'av'
     ]);
     const words = lower
-      .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "")
+      .replace(/[.,/#!$%^&*;:{}=\-_`~()?]/g, "")
       .split(/\s+/)
       .filter(w => w.length > 1 && !stopWords.has(w));
 
@@ -1088,7 +1066,7 @@ export const AppProvider = ({ children }) => {
     }
 
     // 0. Clean greeting check
-    const cleanGreeting = lower.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()!?]/g, ' ').trim();
+    const cleanGreeting = lower.replace(/[.,/#!$%^&*;:{}=\-_`~()!?]/g, ' ').trim();
     const isPureGreeting = (
       cleanGreeting === 'hei' ||
       cleanGreeting === 'hallo' ||

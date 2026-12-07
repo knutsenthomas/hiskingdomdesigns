@@ -13,7 +13,7 @@ export const getOptimizedWixImageUrl = (url, width, height, quality = 80) => {
 
   // 1. Handle Wix internal image URIs (e.g. wix:image://v1/hash/filename.jpg#...)
   if (url.startsWith('wix:image://')) {
-    const match = url.match(/wix:image:\/\/v1\/([^\/]+)\/([^\s#?]+)/);
+    const match = url.match(/wix:image:\/\/v1\/([^/]+)\/([^\s#?]+)/);
     if (match && match[1]) {
       const imageId = match[1];
       const filename = match[2];

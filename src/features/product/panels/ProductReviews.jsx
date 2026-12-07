@@ -1,4 +1,4 @@
-import React from "react";
+
 import CmsText from "@/components/CmsText";
 import { motion } from "framer-motion";
 

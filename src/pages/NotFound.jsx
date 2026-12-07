@@ -1,6 +1,6 @@
-import React from 'react';
+
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Home, ShoppingBag, Gift, Search } from 'lucide-react';
+import { Home, ShoppingBag, Gift } from 'lucide-react';
 import { motion } from 'framer-motion';
 import CmsText from '@/components/CmsText';
 import useMeta from '@/hooks/useMeta';

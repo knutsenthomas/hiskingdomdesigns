@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { CreditCard, Heart, Mail, ShieldCheck, Copy, ExternalLink, Check, Instagram, Facebook } from 'lucide-react';
+import { Mail, Copy, ExternalLink, Check, Instagram, Facebook } from 'lucide-react';
 import CmsText from '@/components/CmsText';
 import { useLanguage } from '@/contexts/LanguageContext';
 

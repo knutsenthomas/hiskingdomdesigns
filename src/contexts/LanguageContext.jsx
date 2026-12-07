@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { translations } from '@/lib/translations';
 import { getTranslatedProduct } from '@/lib/productTranslations';
 import { detectLanguageFromPath, getLocalizedPath, routeTranslations } from '@/lib/localizedRoutes';
@@ -49,13 +49,17 @@ export const LanguageProvider = ({ children }) => {
     try {
       const browserLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
       if (browserLang.startsWith('es')) return 'es';
+      if (browserLang.startsWith('en')) return 'en';
       if (browserLang.startsWith('no') || browserLang.startsWith('nb') || browserLang.startsWith('nn')) return 'no';
     } catch (e) {}
 
     return 'no'; // Default to Norwegian if nothing else matches
   });
 
-  const [detectedCountry, setDetectedCountry] = useState('NO');
+  // Locale is a display preference, not verified location; shipping uses the chosen address.
+  const [detectedCountry] = useState(() => {
+    try { return new Intl.Locale(navigator.language).region || 'NO'; } catch (_) { return 'NO'; }
+  });
   const [rates, setRates] = useState({
     NOK: 1,
     USD: 0.1056,
@@ -72,7 +76,7 @@ export const LanguageProvider = ({ children }) => {
       // Look for the route key of the current pathname
       let routeKey = null;
       for (const [key, langs] of Object.entries(routeTranslations)) {
-        for (const [lang, pathVal] of Object.entries(cleanPath === '/' ? {} : langs)) {
+        for (const [, pathVal] of Object.entries(cleanPath === '/' ? {} : langs)) {
           if (cleanPath === pathVal) {
             routeKey = key;
             break;
@@ -110,46 +114,7 @@ export const LanguageProvider = ({ children }) => {
     }
   };
 
-  // 2. Perform background geolocation check
-  useEffect(() => {
-    let active = true;
-    const hasSavedLang = localStorage.getItem('hkd-language');
-
-    console.log('Detecting location via IP for currency/language...');
-    fetch('https://ipapi.co/json/')
-      .then(res => {
-        if (!res.ok) throw new Error('Network response was not ok');
-        return res.json();
-      })
-      .then(data => {
-        if (!active) return;
-        const country = data.country_code || data.country; // e.g. "NO", "ES", "GB", "US"
-        if (country) {
-          console.log('Detected user country:', country);
-          setDetectedCountry(country);
-          
-          if (!hasSavedLang) {
-            if (country === 'ES') {
-              console.log('Spanish location detected. Setting language to Spanish (es).');
-              setLanguageState('es');
-            } else if (country === 'NO' || country === 'SJ') {
-              console.log('Norwegian location detected. Setting language to Norwegian (no).');
-              setLanguageState('no');
-            } else {
-              console.log('International location detected (e.g. England). Setting language to English (en).');
-              setLanguageState('en');
-            }
-          }
-        }
-      })
-      .catch(err => {
-        console.warn('Geolocation check failed, keeping browser locale fallback:', err);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  // Language and region use browser preferences; no third-party IP lookup is needed.
 
   // 3. Fetch real-time exchange rates
   useEffect(() => {

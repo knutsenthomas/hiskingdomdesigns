@@ -1,5 +1,5 @@
 import { selectCategoryProducts } from '@/lib/catalogSelection';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { ChevronRight, SlidersHorizontal, X, ChevronDown } from 'lucide-react';
 import { useApp } from '@/contexts/AppContext';
@@ -124,7 +124,7 @@ const getSeoCategoryKey = (slug, name) => {
 };
 
 export default function Category() {
-  const { products, isLoadingProducts, categoryTaxonomy, getCategoryNameBySlug, getSlugByCategoryName, wixCollections } = useApp();
+  const { products, isLoadingProducts, categoryTaxonomy, getCategoryNameBySlug, wixCollections } = useApp();
   const { t, language } = useLanguage();
   const { categoryName: categorySlug } = useParams();
   const categoryName = getCategoryNameBySlug(categorySlug);
@@ -148,7 +148,7 @@ export default function Category() {
   useMeta(metaTitle, metaDesc);
 
   const sidebarRef = useRef(null);
-  const [isSidebarTaller, setIsSidebarTaller] = useState(false);
+  const [, setIsSidebarTaller] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   
   // Read search URL param

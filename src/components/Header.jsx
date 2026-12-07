@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, ShoppingCart, User, Menu, X, ChevronDown, Heart, ChevronRight, ChevronLeft, Shirt, Palette, Coffee, Baby, Globe, ShoppingBag, Percent, ArrowRight } from 'lucide-react';
 import { useApp } from '@/contexts/AppContext';
@@ -183,9 +183,7 @@ export default function Header() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [cartCount]);
 
-  const toggleMobileGroup = (group) => {
-    setMobileExpandedGroup(prev => prev === group ? null : group);
-  };
+
 
   return (
     <>
@@ -245,7 +243,7 @@ export default function Header() {
             >
               <button
                 onMouseEnter={handleMegamenuOpen}
-                onClick={(e) => {
+                onClick={(_e) => {
                   if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
                   setMegamenuOpen(!megamenuOpen);
                 }}

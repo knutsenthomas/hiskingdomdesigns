@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { motion } from 'framer-motion';
 import { Mail, Facebook, Instagram, Youtube } from 'lucide-react';
 import CmsText from '@/components/CmsText';

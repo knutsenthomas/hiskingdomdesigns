@@ -29,7 +29,7 @@ export function formatE164Phone(phoneNumber, defaultCountry = 'NO') {
   if (!cleaned) return '';
 
   // Remove common formatting characters: spaces, dashes, dots, parentheses, slashes
-  cleaned = cleaned.replace(/[\s\-\.\(\)\/]/g, '');
+  cleaned = cleaned.replace(/[\s\-.()/]/g, '');
 
   // Convert international prefix 00 to + (e.g. 0047 -> +47, 0046 -> +46)
   if (cleaned.startsWith('00')) {

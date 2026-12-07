@@ -2,7 +2,7 @@ import LoyaltyRewards from "../features/profile/panels/LoyaltyRewards";
 import ReferralProgram from "../features/profile/panels/ReferralProgram";
 import { useLanguage } from "@/contexts/LanguageContext";
 import useMeta from "@/hooks/useMeta";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { wixClient, resetWixTokens } from "@/lib/wix";
 import { useApp } from "@/contexts/AppContext";
 import { useCart } from "@/contexts/CartContext";
@@ -25,10 +25,11 @@ import {
   User,
 } from "lucide-react";
 import { getProfileImageUrl } from "../features/profile/lib/getProfileImageUrl";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { getOptimizedWixImageUrl } from "@/lib/media";
 
 export default function Profile() {
+  const { search } = useLocation();
   const { language, t, formatPrice } = useLanguage();
   useMeta(
     t("profile.metaTitle") || "Min konto",
@@ -59,6 +60,7 @@ export default function Profile() {
 
   // Dynamic user data states
   const [member, setMember] = useState(null);
+  const hasLoadedProfile = useRef(false);
   const [ordersList, setOrdersList] = useState([]);
   const [subscriptionsList, setSubscriptionsList] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -104,7 +106,7 @@ export default function Profile() {
 
   // Handle tab from URL search parameters
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(search);
     const tabParam = params.get("tab");
     if (tabParam === "wishlist") {
       setActiveTab("wishlist");
@@ -115,7 +117,7 @@ export default function Profile() {
     } else {
       setActiveTab("dashboard");
     }
-  }, [window.location.search]);
+  }, [search]);
 
   // Sync form states with member info
   useEffect(() => {
@@ -302,6 +304,7 @@ export default function Profile() {
         const logged = wixClient.auth.loggedIn();
         setIsLoggedIn(logged);
         if (!logged) {
+          hasLoadedProfile.current = false;
           setMember(null);
           setOrdersList([]);
         } else {
@@ -328,7 +331,7 @@ export default function Profile() {
 
       if (logged) {
         setIsLoggedIn(true);
-        if (!member) {
+        if (!hasLoadedProfile.current) {
           setIsLoading(true);
         }
         // Get member info
@@ -338,6 +341,7 @@ export default function Profile() {
           });
           console.log("getCurrentMember response:", res);
           if (res && res.member) {
+            hasLoadedProfile.current = true;
             setMember(res.member);
           }
         } catch (err) {
@@ -562,7 +566,7 @@ export default function Profile() {
       const result = await wixClient.auth.login({ email, password });
       if (result.loginState === "SUCCESS") {
         const tokens = await wixClient.auth.getMemberTokensForDirectLogin(
-          result.sessionToken,
+          result.data?.sessionToken || result.sessionToken,
         );
         await wixClient.auth.setTokens(tokens);
         setIsLoggedIn(true);

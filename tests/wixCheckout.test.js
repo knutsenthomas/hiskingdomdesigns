@@ -92,12 +92,12 @@ test('custom text is preserved and distinguishes otherwise identical products', 
 
 test('buyerInfo email and shipping destination are passed to updateCheckout', async () => {
   let capturedPayload = null;
-  let capturedOptions = null;
+
   const mockClient = {
     checkout: {
-      updateCheckout: async (id, payload, options) => {
+      updateCheckout: async (id, payload) => {
         capturedPayload = payload;
-        capturedOptions = options;
+
         return { _id: id, ...payload };
       }
     }

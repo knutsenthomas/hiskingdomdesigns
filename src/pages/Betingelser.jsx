@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { motion } from 'framer-motion';
 import { FileText, CreditCard, ShoppingBag, Truck, RefreshCw, AlertCircle } from 'lucide-react';
 import CmsText from '@/components/CmsText';

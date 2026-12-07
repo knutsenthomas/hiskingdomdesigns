@@ -71,7 +71,7 @@ export const routeTranslations = {
  * Get the localized path for a given route key and language.
  * Always resolves to canonical 200-OK paths (avoiding internal 301 redirects).
  */
-export const getLocalizedPath = (key, lang) => {
+export const getLocalizedPath = (key, _lang) => {
   if (!key) return '/';
   // Strip leading slash if key is provided as '/about'
   const cleanKey = key.startsWith('/') ? key.substring(1) : key;
@@ -100,7 +100,7 @@ export const detectLanguageFromPath = (pathname) => {
   // Normalize pathname (remove trailing slashes, keep leading slash)
   const cleanPath = '/' + pathname.replace(/^\/+|\/+$/g, '');
   
-  for (const [key, langs] of Object.entries(routeTranslations)) {
+  for (const [, langs] of Object.entries(routeTranslations)) {
     for (const [lang, pathVal] of Object.entries(langs)) {
       if (cleanPath === pathVal) {
         return lang;
