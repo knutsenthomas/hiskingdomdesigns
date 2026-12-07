@@ -5,7 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useApp, isProductOceaniaExclusive } from "@/contexts/AppContext";
 import { useCart } from "@/contexts/CartContext";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { resolveColor, PRODUCT_COLOR_ORDER_OVERRIDES } from "@/lib/colors";
 import { PRODUCT_COLOR_IMAGE_OVERRIDES } from "../features/product/lib/PRODUCT_COLOR_IMAGE_OVERRIDES";
 import { wixClient } from "@/lib/wix";
@@ -41,6 +41,9 @@ export default function ProductDetails() {
 
   // --- 1. State Declarations ---
   const [fetchedProduct, setFetchedProduct] = useState(null);
+  const initializedProduct = useRef(null);
+  const initializedTextProduct = useRef(null);
+  const initializedOptionsProduct = useRef(null);
   const [isFetchingProduct, setIsFetchingProduct] = useState(false);
   const [fetchError, setFetchError] = useState(false);
 
@@ -618,6 +621,7 @@ export default function ProductDetails() {
 
   // Fetch product directly from Wix if not found or if it is a lightweight cached version
   useEffect(() => {
+    let active = true;
     async function fetchSingleProduct() {
       const targetId = contextProduct?.id || productId;
       if (
@@ -634,6 +638,7 @@ export default function ProductDetails() {
             `Fetching full details for product ${targetId} from Wix...`,
           );
           const res = await wixClient.products.getProduct(targetId);
+          if (!active) return;
           if (res && res.product) {
             const item = res.product;
             const nameLower = item.name?.toLowerCase() || "";
@@ -788,39 +793,43 @@ export default function ProductDetails() {
             setFetchError(true);
           }
         } catch (err) {
+          if (!active) return;
           console.error(
             "Failed to fetch single product directly from Wix:",
             err,
           );
           setFetchError(true);
         } finally {
-          setIsFetchingProduct(false);
+          if (active) setIsFetchingProduct(false);
         }
+      } else {
+        setIsFetchingProduct(false);
       }
     }
     fetchSingleProduct();
+    return () => { active = false; };
   }, [contextProduct, productId]);
 
   // Sync activeImage, default selectedColor and selectedSize when product loads/changes
   useEffect(() => {
     if (product) {
+      const changed = initializedProduct.current !== product.id;
+      initializedProduct.current = product.id;
       if (product.image) {
-        setActiveImage(product.image);
+        const images = [product.image, ...(product.images || [])];
+        setActiveImage(current => changed || !images.includes(current) ? product.image : current);
       }
       if (product.colorNames && product.colorNames.length > 0) {
-        if (!selectedColor || !product.colorNames.includes(selectedColor)) {
-          setSelectedColor(product.colorNames[0]);
-        }
+        setSelectedColor(current => !changed && product.colorNames.includes(current)
+          ? current : (product.colorNames.includes('Hvit') ? 'Hvit' : product.colorNames[0]));
       }
       if (product.sizes && product.sizes.length > 0) {
-        if (!selectedSize || !product.sizes.includes(selectedSize)) {
-          setSelectedSize(product.sizes[0]);
-        }
+        setSelectedSize(current => !changed && product.sizes.includes(current)
+          ? current : (product.sizes.includes('M') ? 'M' : product.sizes[0]));
       }
+      if (changed) setQty(1);
     }
-  // Defaults reset on product identity changes, never when the customer changes a selection.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product?.id]);
+  }, [product]);
 
   // Preload all product images in parallel for instant gallery transitions
   useEffect(() => {
@@ -844,6 +853,8 @@ export default function ProductDetails() {
   // Initialize generic selectedOptions and customTextFieldValues when product changes
   useEffect(() => {
     if (product) {
+      const changed = initializedOptionsProduct.current !== product.id;
+      initializedOptionsProduct.current = product.id;
       // 1. Initialize options
       const initialOpts = {};
       if (product.productOptions && product.productOptions.length > 0) {
@@ -879,7 +890,17 @@ export default function ProductDetails() {
           }
         });
       }
-      setSelectedOptions(initialOpts);
+      setSelectedOptions(previous => {
+        const next = { ...initialOpts };
+        for (const option of product.productOptions || []) {
+          const name = option.name?.toLowerCase() || '';
+          const selectionOption = /size|størrelse|format|color|farge/.test(name) || name === 'str' || name === 'str.';
+          if (!changed && !selectionOption && option.choices?.some(choice => choice.value === previous[option.name])) {
+            next[option.name] = previous[option.name];
+          }
+        }
+        return JSON.stringify(next) === JSON.stringify(previous) ? previous : next;
+      });
 
     }
   }, [product, selectedColor, selectedSize]);
@@ -888,6 +909,8 @@ export default function ProductDetails() {
   useEffect(() => {
     if (product) {
       // 2. Initialize custom text fields
+      const changed = initializedTextProduct.current !== product.id;
+      initializedTextProduct.current = product.id;
       const initialTexts = {};
       const initialModes = {};
       const isGiftCard =
@@ -915,9 +938,14 @@ export default function ProductDetails() {
           }
         });
       }
-      setCustomTextFieldValues(initialTexts);
-      setCustomTextModes(initialModes);
-      setValidationErrors({});
+      const mergeFields = (previous, defaults) => {
+        const next = Object.fromEntries(Object.entries(defaults).map(([key, value]) =>
+          [key, !changed && Object.hasOwn(previous, key) ? previous[key] : value]));
+        return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+      };
+      setCustomTextFieldValues(previous => mergeFields(previous, initialTexts));
+      setCustomTextModes(previous => mergeFields(previous, initialModes));
+      if (changed) setValidationErrors({});
     }
   }, [product]);
 
@@ -1137,23 +1165,6 @@ export default function ProductDetails() {
       loadReviews();
     }
   }, [productId, product, loadReviews]);
-
-  // Reset local state on product change
-  useEffect(() => {
-    if (product) {
-      if (product.sizes && product.sizes.length > 0) {
-        setSelectedSize(product.sizes.includes("M") ? "M" : product.sizes[0]);
-      }
-      if (product.colorNames && product.colorNames.length > 0) {
-        setSelectedColor(
-          product.colorNames.includes("Hvit") ? "Hvit" : product.colorNames[0],
-        );
-      }
-      setQty(1);
-    }
-  // Defaults reset on product identity changes, never when the customer changes a selection.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product?.id]);
 
   // Ensure selected quantity is not higher than available stock
   useEffect(() => {

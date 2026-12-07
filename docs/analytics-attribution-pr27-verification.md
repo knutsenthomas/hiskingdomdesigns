@@ -34,7 +34,7 @@ Removed the separate pre-consent IP-geolocation request. Language and display re
 
 ## Navigation, login, cart and payment
 
-Ten browser tests run the actual production build and installed Wix SDK, with all service responses simulated and external writes blocked, as authorized by the user:
+Twenty-one browser tests run the actual production build and installed Wix SDK, with all service responses simulated and external writes blocked, as authorized by the user:
 
 1. Consent buttons, footer settings, UTM, public links/back navigation, private profile and browser exclusion.
 2. Administrator exclusion before the first pageview.
@@ -55,8 +55,8 @@ After a clean `npm ci` in the isolated worktree:
 
 | Command | Result |
 | --- | --- |
-| `npm test` | 84 passed, zero failures/skips; now includes the previously omitted `.test.mjs` privacy test |
-| `npm run test:browser` | Production build succeeded; 10 browser tests passed, zero failures/skips |
+| `npm test` | 88 passed, zero failures/skips; now includes the previously omitted `.test.mjs` privacy test |
+| `npm run test:browser` | Production build succeeded; 21 browser tests passed, zero failures/skips |
 | `npm run test:analytics-wire` | 1 live-tag test passed; all collection calls aborted |
 | `git diff --check` | Passed |
 | `npm run lint` | Passed with zero errors and zero warnings (`--max-warnings 0`) |
@@ -78,4 +78,28 @@ Removed unused imports/bindings and unreachable code, cleaned redundant regex es
 
 Fixed the size-parsing expression that previously always chose the first regex and never tried the English-size regex. Added two regression tests. Profile tab changes now read React Router search state, toast/review callbacks have stable dependencies, and product-option updates are separated from customization initialization. The added browser test confirms size changes preserve custom text and the cart receives both values.
 
-Six local `exhaustive-deps` exceptions document existing intentional boundaries: cart synchronization is driven by serialized user input rather than its own API responses; auth/storage listeners receive current data explicitly; cart/checkout prefill runs once to avoid replacing customer input; and two product-default effects reset only on product identity changes. All other hook-order and dependency checks remain errors. Empty catch blocks and unused catch bindings are allowed for the existing documented best-effort browser-storage/network fallbacks. No source directories are excluded to obtain a clean result.
+All six local `exhaustive-deps` exceptions have been removed. Strict lint also passes with `--no-inline-config`, so inline suppression cannot hide a remaining dependency issue. Hook order/dependencies stay enabled as errors. Empty catch blocks and unused catch bindings remain allowed for documented best-effort browser-storage/network fallbacks. No source directories are excluded to obtain a clean result.
+
+## React effects: slow loading and concurrent changes
+
+Cart writes now share a serial queue, including immediate additions, background synchronization and auth synchronization. The trigger includes the complete cart-line identity (product, variant, size, color, canonical options, custom text) plus quantity and discount codes; server-derived price updates do not feed back into that trigger. Stable subscription callbacks invoke the latest committed implementation. A committed-input key, per-auth generation and effect cleanup guards prevent old lookups, price/discount results and old auth responses from changing newer local state. Internal token-recovery notifications cannot recursively queue their own auth synchronization.
+
+Shipping estimates have a monotonically increasing request version. Address edits, rate choices and cancellation invalidate old results, including old failures. Background synchronization does not start an estimate for an address superseded while the cart request was pending. Cart and checkout reuse the verified member data from AppContext. Cart prefill respects manual shipping edits; checkout fills only untouched fields and protects the address as a group once it is edited. Intentionally cleared contact fields remain empty. The shipping debounce follows the current postcode, city and country and is cancelled on edits/unmount.
+
+The two product-default effects are combined into one effect with complete dependencies and an explicit product-identity guard. Enrichment of the same product revalidates size/color/image while keeping valid customer choices and quantity. Custom text/modes survive same-product enrichment, new fields receive defaults, and invalid option values are replaced. Route cleanup prevents a late product response from another route replacing current data.
+
+Four additional unit tests cover merging late defaults, deliberately cleared fields, address-group protection and idempotent updates. Eleven controlled-response browser tests in `tests/browser/races.test.mjs` cover:
+
+1. Late member data fills untouched checkout fields without replacing edited/cleared contact and address fields.
+2. Late member address never overwrites manually entered cart shipping details.
+3. Shipping replies delivered in reverse order retain the newest postcode, city, methods and price.
+4. A late auth cart lookup cannot resurrect a removed item.
+5. Same-product/same-quantity variant and custom-text changes synchronize after an older queued write; completed responses do not create write loops.
+6. A newer login event supersedes an in-flight auth lookup.
+7. Persistent authentication failures exhaust bounded retries without recursive synchronization.
+8. Delayed enrichment of the same product preserves valid choices, text and quantity.
+9. Delayed enrichment replaces an invalid size while preserving text and quantity.
+10. A late product response from the previous route cannot replace the current product.
+11. Editing an address invalidates an older shipping response before the new debounce starts; stale methods/prices are not briefly shown.
+
+The browser fixture explicitly holds responses and releases them in the selected order. All supplier writes are simulated and service workers are blocked in the isolated fixture. These are tests of the actual production bundle/installed Wix SDK, not tests that only inspect source text. The original ten navigation/login/cart/payment/privacy browser cases remain included.

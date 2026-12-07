@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { motion } from 'framer-motion';
-import { wixClient } from '@/lib/wix';
+import { useApp } from '@/contexts/AppContext';
 import useMeta from '@/hooks/useMeta';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getOptimizedWixImageUrl } from '@/lib/media';
@@ -11,6 +11,9 @@ import { getOptimizedWixImageUrl } from '@/lib/media';
 import CmsText from '@/components/CmsText';
 
 export default function Cart() {
+  const { member } = useApp();
+  const shippingEdited = useRef(false);
+  const prefilledMember = useRef(null);
   const { t, translateProduct, formatPrice, getActiveCurrency, localizedPath } = useLanguage();
 
   useMeta(
@@ -41,7 +44,9 @@ export default function Cart() {
     isEstimating,
     estimateError,
     shippingAddress,
+    setShippingAddress,
     estimateShippingAndTotals,
+    invalidateShippingEstimate,
     clearEstimation,
     estimatedRates,
     selectedShippingRate,
@@ -60,40 +65,21 @@ export default function Cart() {
     } catch (e) {}
   }, []);
 
-  // Auto-prefill and calculate shipping from logged-in member's saved address on mount
+  // A late member response may fill untouched shipping details, never replace user input.
   useEffect(() => {
-    async function loadMemberAddress() {
-      if (wixClient.auth.loggedIn()) {
-        try {
-          const res = await wixClient.members.getCurrentMember({ fieldsets: ['FULL'] });
-          const member = res?.member;
-          if (member) {
-            const contact = member.contactDetails || member.contact;
-            const addrObj = contact?.addresses?.[0];
-            if (addrObj) {
-              const address = addrObj.address || addrObj;
-              const postalCode = address.postalCode || address.zipCode;
-              const city = address.city;
-              const country = address.country || 'NO';
-              if (postalCode && city) {
-                console.log('Auto-prefilling shipping address from member profile:', address);
-                estimateShippingAndTotals(
-                  postalCode,
-                  city,
-                  country
-                );
-              }
-            }
-          }
-        } catch (err) {
-          console.warn('Could not auto-fill shipping estimate from profile:', err);
-        }
-      }
-    }
-    loadMemberAddress();
-  // Prefill once on entry; later estimate updates must not reapply the saved address.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!member || shippingEdited.current || (shippingAddress?.postalCode && shippingAddress?.city)) return;
+    const contact = member.contactDetails || member.contact;
+    const entry = contact?.addresses?.[0];
+    const address = entry?.address || entry;
+    const postalCode = address?.postalCode || address?.zipCode;
+    if (!postalCode || !address?.city || prefilledMember.current === member._id) return;
+    prefilledMember.current = member._id;
+    let active = true;
+    estimateShippingAndTotals(postalCode, address.city, address.country || 'NO', {
+      isCurrent: () => active && !shippingEdited.current,
+    });
+    return () => { active = false; };
+  }, [member, shippingAddress, estimateShippingAndTotals]);
 
   const handleCheckout = () => {
     if (cartItems.length === 0) return;
@@ -398,6 +384,12 @@ export default function Cart() {
             <div className="mb-6 pt-4 border-t border-slate-100">
               <span className="block text-xs font-semibold text-onyx uppercase mb-2">{t('cart.estimateShipping')}</span>
               <form 
+                onChange={(event) => {
+                  shippingEdited.current = true;
+                  invalidateShippingEstimate();
+                  const form = event.currentTarget;
+                  setShippingAddress({ postalCode: form.postalInput.value, city: form.cityInput.value, country: form.countrySelect.value });
+                }}
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const postalCode = e.currentTarget.postalInput.value;

@@ -1,5 +1,6 @@
 import { trackPaidOrder, trackCartEvent } from '@/lib/ecommerceAnalytics';
-import { createContext, useState, useEffect, useContext } from 'react';
+import { createContext, useState, useEffect, useContext, useRef, useLayoutEffect, useCallback } from 'react';
+import { useLatestCallback } from '@/hooks/useLatestCallback';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { resolveColor } from '@/lib/colors';
 import { mapCartItemsToWixLineItems as mapWixCartItems } from '@/lib/wixCartItems';
@@ -26,7 +27,7 @@ const withCartRecovery = async (operation, maxRetries = 2) => {
       if (isWixAuthError(err)) {
         console.warn(`CartContext [withCartRecovery]: Auth error (401/403) on attempt ${attempt}. Resetting tokens and retrying...`, err);
         await resetWixTokens();
-        window.dispatchEvent(new Event('wix-auth-change'));
+        window.dispatchEvent(new CustomEvent('wix-auth-change', { detail: { cartRecovery: true } }));
         if (attempt <= maxRetries) {
           await new Promise(r => setTimeout(r, 200));
           continue;
@@ -62,6 +63,10 @@ const productCache = {};
 
 // Active in-flight cart operations promise to serialize checkout and prevent race conditions
 let activeCartOperationPromise = Promise.resolve();
+const enqueueCartOperation = (operation) => {
+  activeCartOperationPromise = activeCartOperationPromise.catch(() => {}).then(operation);
+  return activeCartOperationPromise;
+};
 
 // Matches a Wix cart line item to a locally mapped one (product, variant or options, custom text).
 const isCartItemMatch = (wixItem, loc) => {
@@ -229,7 +234,7 @@ export const CartProvider = ({ children }) => {
     });
 
     // Serialized immediate asynchronous sync to Wix currentCart
-    activeCartOperationPromise = (async () => {
+    enqueueCartOperation(async () => {
       try {
         console.log(`[WixCart] [ADD] time: ${new Date().toISOString()} productId: ${product.id} variantId: ${resolvedVariantId || 'none'} qty: ${qty}`);
         const { wixClient } = await getWixClient();
@@ -241,7 +246,7 @@ export const CartProvider = ({ children }) => {
       } catch (err) {
         console.warn(`[WixCart] [ADD_NOTICE] time: ${new Date().toISOString()} (will reconcile on checkout):`, err.message || err);
       }
-    })();
+    });
   };
 
   const removeFromCart = (productId, selectedSize, selectedColor, selectedOptions = {}, customTextFields = []) => {
@@ -417,43 +422,42 @@ export const CartProvider = ({ children }) => {
     });
   };
 
-  const serializedCartItems = JSON.stringify(cartItems.map(item => ({ id: item.id, qty: item.quantity })));
+  const serializedCartItems = JSON.stringify([cartItems.map(item => [cartItemKey(item), item.quantity]), appliedCoupon?.code, appliedGiftCard?.code]);
+  const committedCartKey = useRef(serializedCartItems);
+  useLayoutEffect(() => { committedCartKey.current = serializedCartItems; }, [serializedCartItems]);
+
+  const synchronizeCart = useLatestCallback(async (isActive) => {
+    const key = serializedCartItems;
+    const items = cartItems;
+    const shippingVersion = shippingRequest.current;
+    const current = () => isActive() && committedCartKey.current === key;
+    if (!current()) return;
+    try {
+      const { unavailable } = await splitAvailableItems(items);
+      if (!current()) return;
+      setUnavailableItemKeys(unavailable.map(cartItemKey));
+      const syncedCart = await forceSyncCartWithWix(items);
+      if (!current()) return;
+      await refreshCartPrices(items, syncedCart, current);
+      if (!current()) return;
+      if (items.length && appliedCoupon?.code) await refreshCouponDiscount(items, appliedCoupon.code, current);
+      if (items.length && current() && shippingRequest.current === shippingVersion) {
+        const address = shippingAddress || { country: 'NO' };
+        await estimateShippingAndTotals(address.postalCode, address.city, address.country, { isCurrent: current });
+      }
+    } catch (err) { if (current()) console.warn('Wix Cart background sync warning:', err); }
+  });
 
   // Sync local cart to Wix currentCart
   useEffect(() => {
     let active = true;
-    const timer = setTimeout(async () => {
-      try {
-        if (!active) return;
-        try {
-          const { unavailable } = await splitAvailableItems(cartItems);
-          if (active) setUnavailableItemKeys(unavailable.map(cartItemKey));
-        } catch (e) {
-          console.warn('Could not check cart availability:', e);
-        }
-        const syncedCart = await forceSyncCartWithWix(cartItems);
-        if (active && cartItems.length > 0) {
-          await refreshCartPrices(cartItems, syncedCart);
-        }
-        if (active && cartItems.length > 0 && appliedCoupon?.code) {
-          await refreshCouponDiscount(cartItems, appliedCoupon.code);
-        }
-        if (active && cartItems.length > 0) {
-          const addr = shippingAddress || { country: 'NO' };
-          await estimateShippingAndTotals(addr.postalCode, addr.city, addr.country);
-        }
-      } catch (err) {
-        console.warn('Wix Cart background sync warning:', err);
-      }
-    }, 1500); // 1.5s debounce to avoid rapid API requests
+    const timer = setTimeout(() => enqueueCartOperation(() => synchronizeCart(() => active)), 1500);
     
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  // Sync is keyed by user item/discount changes; API price/estimate updates must not requeue it.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serializedCartItems, appliedCoupon?.code, appliedGiftCard?.code]);
+  }, [serializedCartItems, synchronizeCart]);
   const resolveProductDetails = async (productId) => {
     if (productCache[productId]) {
       return productCache[productId];
@@ -475,7 +479,7 @@ export const CartProvider = ({ children }) => {
    * Synchronizes server cart line items from Wix eCommerce to local React state.
    * Maps variantIds, options, and customTextFields into the app's rich cart item model.
    */
-  const syncServerCartToLocal = async (serverCart) => {
+  const syncServerCartToLocal = async (serverCart, isCurrent = () => true) => {
     if (!serverCart || !Array.isArray(serverCart.lineItems) || serverCart.lineItems.length === 0) {
       return;
     }
@@ -554,8 +558,9 @@ export const CartProvider = ({ children }) => {
       }));
       
       const validItems = mappedItems.filter(Boolean);
-      if (validItems.length > 0) {
+      if (validItems.length > 0 && isCurrent()) {
         setCartItems(prev => {
+          if (!isCurrent()) return prev;
           // Merge server items with local items to ensure nothing is lost
           const merged = [...prev];
           validItems.forEach(serverItem => {
@@ -581,13 +586,11 @@ export const CartProvider = ({ children }) => {
     }
   };
 
-  // Listen for login/logout and session token changes to immediately sync server cart
-  useEffect(() => {
-    let isHandlingAuth = false;
-    const handleAuthChange = async () => {
-      if (isHandlingAuth) return;
-      isHandlingAuth = true;
-      console.log('CartContext: wix-auth-change / storage change detected. Synchronizing with fresh server cart...');
+  const authSyncVersion = useRef(0);
+  const authSyncRunning = useRef(false);
+  const synchronizeAuthCart = useLatestCallback(async (isCurrent) => {
+      if (!isCurrent()) return;
+      authSyncRunning.current = true;
       try {
         const { wixClient } = await getWixClient();
         let serverCart = null;
@@ -601,19 +604,33 @@ export const CartProvider = ({ children }) => {
           }
         }
         
+        if (!isCurrent()) return;
+        serverCart = serverCart?.cart || serverCart;
         const activeLocal = loadSavedCartItems();
         if (serverCart && Array.isArray(serverCart.lineItems) && serverCart.lineItems.length > 0) {
           console.log(`CartContext: Found ${serverCart.lineItems.length} items in server cart after login/auth change. Syncing to local...`);
-          await syncServerCartToLocal(serverCart);
+          await syncServerCartToLocal(serverCart, isCurrent);
         } else if (activeLocal.length > 0) {
           console.log('CartContext: Transferring guest cart items to active logged in session...');
           await forceSyncCartWithWix(activeLocal);
         }
       } catch (err) {
-        console.warn('CartContext: Error during handleAuthChange cart sync:', err);
+        if (isCurrent()) console.warn('CartContext: Error during handleAuthChange cart sync:', err);
       } finally {
-        isHandlingAuth = false;
+        authSyncRunning.current = false;
       }
+  });
+
+  // Every auth event is queued; a newer event or local edit invalidates older results.
+  useEffect(() => {
+    let active = true;
+    const handleAuthChange = (event) => {
+      // Recovery already retries this operation; do not recursively queue its own events.
+      if (event?.detail?.cartRecovery && authSyncRunning.current) return;
+      const generation = ++authSyncVersion.current;
+      const key = committedCartKey.current;
+      const current = () => active && authSyncVersion.current === generation && committedCartKey.current === key;
+      enqueueCartOperation(() => synchronizeAuthCart(current));
     };
 
     window.addEventListener('wix-auth-change', handleAuthChange);
@@ -651,12 +668,11 @@ export const CartProvider = ({ children }) => {
     window.addEventListener('storage', handleStorage);
 
     return () => {
+      active = false;
       window.removeEventListener('wix-auth-change', handleAuthChange);
       window.removeEventListener('storage', handleStorage);
     };
-  // Listener operations receive current cart data explicitly from storage/server, not render state.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [synchronizeAuthCart]);
 
   // Items that are sold out, or whose chosen variant no longer exists, cannot be bought.
   // They stay visible in the cart (marked) but are left out of Wix carts, coupon checks and checkout,
@@ -690,7 +706,7 @@ export const CartProvider = ({ children }) => {
 
   // Prices are stored in the browser when an item is added. Take the current unit price
   // (including variant price and sales) from the synced Wix cart so the cart shows what Wix will charge.
-  const refreshCartPrices = async (items, wixCart) => {
+  const refreshCartPrices = async (items, wixCart, isCurrent = () => true) => {
     try {
       const wixLines = wixCart?.lineItems || [];
       if (wixLines.length === 0) return;
@@ -702,8 +718,8 @@ export const CartProvider = ({ children }) => {
         const price = parseFloat(wixLine?.price?.amount);
         if (Number.isFinite(price) && price !== item.price) newPrices.set(cartItemKey(item), price);
       });
-      if (newPrices.size === 0) return;
-      setCartItems(prev => prev.map(item => (newPrices.has(cartItemKey(item))
+      if (newPrices.size === 0 || !isCurrent()) return;
+      setCartItems(prev => !isCurrent() ? prev : prev.map(item => (newPrices.has(cartItemKey(item))
         ? { ...item, price: newPrices.get(cartItemKey(item)) }
         : item)));
     } catch (err) {
@@ -713,7 +729,7 @@ export const CartProvider = ({ children }) => {
 
   // The discount is stored when the code is applied. Recalculate it whenever the cart changes,
   // so the cart and checkout never show a discount Wix will not give.
-  const refreshCouponDiscount = async (items, code) => {
+  const refreshCouponDiscount = async (items, code, isCurrent = () => true) => {
     try {
       const { wixClient } = await getWixClient();
       const lineItems = await mapCartItemsToWixLineItems(items);
@@ -721,6 +737,7 @@ export const CartProvider = ({ children }) => {
       const updatedCheckout = await wixClient.checkout.updateCheckout(testCheckout._id, {}, {
         couponCode: code
       });
+      if (!isCurrent()) return;
       const discountVal = parseFloat(updatedCheckout.priceSummary?.discount?.amount || '0');
       if (updatedCheckout.appliedDiscounts?.length > 0 && discountVal > 0) {
         setAppliedCoupon(prev => (prev && prev.code === code && prev.discount !== discountVal)
@@ -731,6 +748,7 @@ export const CartProvider = ({ children }) => {
       setAppliedCoupon(prev => (prev && prev.code === code ? null : prev));
       setCouponError(t('coupon.noLongerApplies', { code }));
     } catch (err) {
+      if (!isCurrent()) return;
       const appCode = err?.details?.applicationError?.code || '';
       if (isCouponRejection(err)) {
         setAppliedCoupon(prev => (prev && prev.code === code ? null : prev));
@@ -1067,16 +1085,34 @@ export const CartProvider = ({ children }) => {
   const [isEstimated, setIsEstimated] = useState(false);
   const [isEstimating, setIsEstimating] = useState(false);
   const [estimateError, setEstimateError] = useState('');
-  const [shippingAddress, setShippingAddress] = useState(null);
+  const [shippingAddress, setShippingAddressState] = useState(null);
+  const shippingRequest = useRef(0);
+  const invalidateShippingEstimate = useCallback(() => {
+    shippingRequest.current++;
+    setIsEstimating(false);
+  }, []);
+  const setShippingAddress = useLatestCallback((address) => {
+    const next = typeof address === 'function' ? address(shippingAddress) : address;
+    if (['postalCode', 'city', 'country'].some(field => next?.[field] !== shippingAddress?.[field])) {
+      invalidateShippingEstimate();
+      setIsEstimated(false);
+      setEstimatedRates([]);
+      setSelectedShippingRate(null);
+    }
+    setShippingAddressState(next);
+  });
 
   const selectShippingRate = (code) => {
     const match = estimatedRates.find(r => r.code === code);
     if (match) {
+      invalidateShippingEstimate();
       setSelectedShippingRate(match);
     }
   };
 
-  const estimateShippingAndTotals = async (postalCode, city, countryCode = 'NO') => {
+  const estimateShippingAndTotals = useLatestCallback(async (postalCode, city, countryCode = 'NO', { isCurrent = () => true } = {}) => {
+    const request = ++shippingRequest.current;
+    const current = () => request === shippingRequest.current && isCurrent();
     setIsEstimating(true);
     setEstimateError('');
     try {
@@ -1092,6 +1128,7 @@ export const CartProvider = ({ children }) => {
           shippingAddress: shippingAddressParam
         });
 
+        if (!current()) return false;
         if (response && response.priceSummary) {
           const shipCost = parseFloat(response.priceSummary.shipping?.amount || '0');
           const rawTax = response.priceSummary.tax?.amount;
@@ -1103,7 +1140,7 @@ export const CartProvider = ({ children }) => {
           setEstimatedTotal(totalCost);
           setIsEstimated(true);
           if (postalCode && city) {
-            setShippingAddress(previous => ({ ...previous, postalCode, city, country: countryCode }));
+            setShippingAddressState(previous => ({ ...previous, postalCode, city, country: countryCode }));
           }
 
           // Extract and populate actual shipping options from Wix
@@ -1127,7 +1164,7 @@ export const CartProvider = ({ children }) => {
 
           const activeCode = response.shippingInfo?.selectedCarrierServiceOption?.code;
           const activeRate = rates.find(r => r.code === activeCode) || rates[0] || null;
-          setSelectedShippingRate(activeRate);
+          setSelectedShippingRate(previous => rates.find(rate => rate.code === previous?.code) || activeRate);
 
           setIsEstimating(false);
           setEstimateError('');
@@ -1136,31 +1173,33 @@ export const CartProvider = ({ children }) => {
         throw new Error('Mottok ingen prisoppsummering fra Wix.');
       });
     } catch (err) {
+      if (!current()) return false;
       console.error('Error estimating cart totals:', err);
       setEstimateError(t('checkout.errShippingEstimate'));
       setIsEstimating(false);
       setIsEstimated(false);
       return false;
     }
-  };
+  });
 
-  const clearEstimation = () => {
+  const clearEstimation = useCallback(() => {
+    invalidateShippingEstimate();
     setIsEstimated(false);
     setEstimatedShipping(null);
     setEstimatedTax(null);
     setEstimatedTotal(null);
-    setShippingAddress(null);
+    setShippingAddressState(null);
     setEstimatedRates([]);
     setSelectedShippingRate(null);
     setEstimateError('');
-  };
+  }, [invalidateShippingEstimate]);
 
   // Clear estimation when cart is empty
   useEffect(() => {
     if (cartItems.length === 0 && isEstimated) {
       clearEstimation();
     }
-  }, [cartItems.length, isEstimated]);
+  }, [cartItems.length, isEstimated, clearEstimation]);
 
   const subtotal = cartItems.reduce((acc, item) => (isItemUnavailable(item) ? acc : acc + (item.price * item.quantity)), 0);
   
@@ -1240,6 +1279,7 @@ export const CartProvider = ({ children }) => {
       shippingAddress,
       setShippingAddress,
       estimateShippingAndTotals,
+      invalidateShippingEstimate,
       clearEstimation,
       isCartDrawerOpen,
       setIsCartDrawerOpen

@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck, Lock, Truck, Tag, Gift, AlertCircle, ChevronRight, PackageCheck } from 'lucide-react';
 import { useCart, cartItemKey } from '@/contexts/CartContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { wixClient } from '@/lib/wix';
+import { useApp } from '@/contexts/AppContext';
+import { mergeCheckoutDefaults } from '@/lib/checkoutPrefill';
 import useMeta from '@/hooks/useMeta';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getOptimizedWixImageUrl } from '@/lib/media';
@@ -33,6 +34,11 @@ const postalCodeIsComplete = (postalCode, country) => {
 };
 
 export default function Checkout() {
+  const { member } = useApp();
+  const editedFields = useRef(new Set());
+  const [recoveryEmail] = useState(() => {
+    try { return sessionStorage.getItem('hkd-checkout-email') || localStorage.getItem('hkm-user-email') || ''; } catch (_) { return ''; }
+  });
   const { t, translateProduct, formatPrice, localizedPath, language } = useLanguage();
 
   useMeta(
@@ -62,6 +68,7 @@ export default function Checkout() {
     setShippingAddress,
     clearEstimation,
     estimateShippingAndTotals,
+    invalidateShippingEstimate,
     estimatedRates,
     estimatedTax,
     selectedShippingRate,
@@ -88,10 +95,7 @@ export default function Checkout() {
   const [checkoutError, setCheckoutError] = useState('');
   const [couponInput, setCouponInput] = useState('');
   const [giftCardInput, setGiftCardInput] = useState('');
-  const [, setIsMemberLoaded] = useState(false);
 
-  // Debounce ref for postal code auto-estimation
-  const debounceRef = useRef(null);
 
   // Reset redirect state on back navigation
   useEffect(() => {
@@ -103,89 +107,45 @@ export default function Checkout() {
     return () => window.removeEventListener('pageshow', handlePageShow);
   }, []);
 
-  // Pre-fill user details from active member or local storage
+  // Member data may arrive late; only untouched fields receive defaults.
   useEffect(() => {
-    async function loadInitialData() {
-      let email = '';
-      let phone = '';
-      let firstName = '';
-      let lastName = '';
-      let addressLine = '';
-      let postalCode = '';
-      let city = '';
-      let subdivision = '';
-      let country = '';
+    const contact = member?.contactDetails || member?.contact;
+    const entry = contact?.addresses?.[0];
+    const address = entry?.address || entry || {};
+    const emailEntry = contact?.emails?.[0];
+    const phoneEntry = contact?.phones?.[0];
+    const defaults = {
+      email: member?.loginEmail || (typeof emailEntry === 'object' ? emailEntry.email : emailEntry) || recoveryEmail,
+      phone: typeof phoneEntry === 'object' ? phoneEntry.phone : phoneEntry,
+      firstName: contact?.firstName,
+      lastName: contact?.lastName,
+      addressLine: formatStreetAddress(address.streetAddress || address.addressLine1 || address.addressLine || address.address || shippingAddress?.addressLine),
+      subdivision: address.subdivision || shippingAddress?.subdivision,
+      postalCode: address.postalCode || address.zipCode || shippingAddress?.postalCode,
+      city: address.city || shippingAddress?.city,
+      country: SHIPPING_COUNTRIES.includes(address.country) ? address.country : shippingAddress?.country,
+    };
+    setFormData(previous => mergeCheckoutDefaults(previous, defaults, editedFields.current));
+  }, [member, shippingAddress, recoveryEmail]);
 
-      if (wixClient.auth.loggedIn()) {
-        try {
-          const res = await wixClient.members.getCurrentMember({ fieldsets: ['FULL'] });
-          const member = res?.member;
-          if (member) {
-            const contact = member.contactDetails || member.contact;
-            email = member.loginEmail || contact?.emails?.[0] || '';
-            phone = contact?.phones?.[0] || '';
-            firstName = contact?.firstName || '';
-            lastName = contact?.lastName || '';
-
-            const addrObj = contact?.addresses?.[0];
-            if (addrObj) {
-              const addr = addrObj.address || addrObj;
-              addressLine = formatStreetAddress(addr.streetAddress || addr.addressLine1 || addr.addressLine || addr.address);
-              subdivision = addr.subdivision || '';
-              postalCode = addr.postalCode || addr.zipCode || '';
-              city = addr.city || '';
-              country = SHIPPING_COUNTRIES.includes(addr.country) ? addr.country : '';
-            }
-          }
-        } catch (err) {
-          console.warn('Could not auto-fill checkout from Wix member:', err);
-        }
-      }
-
-      // Fallbacks from storage
-      if (!email) {
-        try {
-          email = sessionStorage.getItem('hkd-checkout-email') || localStorage.getItem('hkm-user-email') || '';
-        } catch (e) {}
-      }
-
-      if (!addressLine && shippingAddress) {
-        postalCode = shippingAddress.postalCode || postalCode;
-        city = shippingAddress.city || city;
-        addressLine = formatStreetAddress(shippingAddress.streetAddress || shippingAddress.addressLine);
-        subdivision = shippingAddress.subdivision || subdivision;
-        country = SHIPPING_COUNTRIES.includes(shippingAddress.country) ? shippingAddress.country : country;
-      }
-
-      setFormData(prev => ({
-        ...prev,
-        email: email || prev.email,
-        phone: phone || prev.phone,
-        firstName: firstName || prev.firstName,
-        lastName: lastName || prev.lastName,
-        addressLine: addressLine || prev.addressLine,
-        postalCode: postalCode || prev.postalCode,
-        city: city || prev.city,
-        subdivision: subdivision || prev.subdivision,
-        country: country || prev.country,
-      }));
-
-      setIsMemberLoaded(true);
-
-      // Auto-trigger shipping estimate if postal code is present
-      if (postalCodeIsComplete(postalCode, country || 'NO')) {
-        estimateShippingAndTotals(postalCode, city, country || 'NO');
-      }
-    }
-
-    loadInitialData();
-  // Capture initial saved details once; rerunning would overwrite customer-entered fields.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { postalCode, city, country } = formData;
+  useEffect(() => {
+    invalidateShippingEstimate();
+    if (!postalCodeIsComplete(postalCode, country) || city.trim().length < 2) return;
+    setShippingAddress(previous => ({ ...previous, postalCode, city, country }));
+    let active = true;
+    const timer = setTimeout(() => estimateShippingAndTotals(postalCode, city, country, { isCurrent: () => active }), 400);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      invalidateShippingEstimate();
+    };
+  }, [postalCode, city, country, estimateShippingAndTotals, invalidateShippingEstimate, setShippingAddress]);
 
   // Handle form field change
   const handleInputChange = (e) => {
     const { name, value } = e.target;
+    editedFields.current.add(name);
     setFormData(prev => ({ ...prev, [name]: value }));
 
     // Clear error for this field
@@ -202,17 +162,11 @@ export default function Checkout() {
       setFormErrors(prev => ({ ...prev, subdivision: '', postalCode: '' }));
     }
 
-    // Auto calculate shipping once the postal code is complete (4 digits for Norway)
-    if (name === 'postalCode' || name === 'country') {
-      const country = name === 'country' ? value : (formData.country || 'NO');
-      const cleanPostal = (name === 'postalCode' ? value : formData.postalCode).trim();
-      if (postalCodeIsComplete(cleanPostal, country)) {
-        if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => {
-          estimateShippingAndTotals(cleanPostal, formData.city, country);
-        }, 400);
-      }
+    if (['postalCode', 'city', 'country'].includes(name)) {
+      invalidateShippingEstimate();
+      setShippingAddress(previous => ({ ...previous, [name]: value }));
     }
+
   };
 
   // Validate form fields
