@@ -90,7 +90,7 @@
       var name = item.split('=')[0].trim();
       var analyticsCookie = /^(_ga(?:_|$)|_gid$|_gat)/i.test(name);
       var marketingCookie = /^(_gcl_|_fbp$|_fbc$|goaffpro|aff_ref$)/i.test(name) || (!!config.affiliate && /^(ref|gfp_v_id|gfp_v_expires)$/.test(name));
-      if (!(analyticsCookie && !hasConsent('analytics')) && !(marketingCookie && !hasConsent('marketing'))) return;
+      if (!(analyticsCookie && !allows('analytics')) && !(marketingCookie && !hasConsent('marketing'))) return;
       domains.forEach(function (domain) { paths.forEach(function (path) {
         document.cookie = name + '=; Max-Age=0; path=' + path + ';' + (domain ? ' domain=' + domain + ';' : '');
       }); });
@@ -150,8 +150,8 @@
       script.async = true;
       script.src = 'https://www.googletagmanager.com/gtag/js?id=' + measurementId;
       document.head.appendChild(script);
-      pageView();
     }
+    if (analytics) pageView();
     if (marketing && config.affiliate && !affiliateLoaded) {
       affiliateLoaded = true;
       var affiliate = document.createElement('script');
@@ -228,14 +228,14 @@
     internal.style.cssText = 'display:flex;gap:12px;margin:10px 0';
     var internalInput = document.createElement('input'); internalInput.type = 'checkbox';
     try { internalInput.checked = localStorage.getItem('hkd-exclude-analytics') === '1'; } catch (_) {}
-    internalInput.onchange = function () { setInternalTraffic(internalInput.checked); };
+
     internal.append(internalInput, document.createTextNode(english ? 'Exclude this browser from analytics' : spanish ? 'Excluir este navegador de las estadísticas' : 'Ekskluder denne nettleseren fra besøksstatistikk'));
     choices.appendChild(internal);
     banner.appendChild(choices);
     var note = document.createElement('p'); note.textContent = words[8]; note.style.cssText = 'font-size:13px;margin:12px 0;color:' + palette.muted; banner.appendChild(note);
     if (config.privacy) { var link = document.createElement('a'); link.href = config.privacy; link.textContent = words[7]; link.style.cssText = 'color:' + palette.focus + ';text-decoration:underline'; banner.appendChild(link); }
     var buttons = document.createElement('div'); buttons.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;margin-top:16px';
-    [function () { choose(false, false, false, false); }, function () { choose(true, !!config.affiliate, mediaEnabled, offlineEnabled); }, function () { choose(toggles.analytics.checked, !!toggles.marketing && toggles.marketing.checked, !!toggles.media && toggles.media.checked, !!toggles.offline && toggles.offline.checked); }].forEach(function (action, index) {
+    [function () { choose(false, false, false, false); }, function () { choose(true, !!config.affiliate, mediaEnabled, offlineEnabled); }, function () { try { if (internalInput.checked) localStorage.setItem('hkd-exclude-analytics', '1'); else localStorage.removeItem('hkd-exclude-analytics'); } catch (_) {} choose(toggles.analytics.checked, !!toggles.marketing && toggles.marketing.checked, !!toggles.media && toggles.media.checked, !!toggles.offline && toggles.offline.checked); }].forEach(function (action, index) {
       var button = document.createElement('button'); button.type = 'button'; button.textContent = words[4 + index];
       if (index === 2) { button.textContent = spanish ? 'Personalizar' : english ? 'Customize' : 'Tilpass'; button.setAttribute('aria-controls', choices.id); button.setAttribute('aria-expanded', 'false'); } button.style.cssText = 'flex:1 1 150px;min-height:44px;border:1px solid ' + palette.buttonBorder + ';border-radius:9px;padding:10px 14px;background:' + palette.button + ';color:' + palette.buttonText + ';font:600 14px system-ui;cursor:pointer'; button.onclick = function () {
         if (index === 2 && !customizing) {
@@ -361,7 +361,7 @@
   }
   window.SitePrivacy = { setInternalTraffic: setInternalTraffic, loadStripe: loadStripeSdk, protectMediaHtml: protectMediaHtml, allows: allows, choose: choose, show: show, cleanEvent: cleanEvent, pageView: pageView,
     setMeasurementId: function (id) { if (validId(id) && id !== measurementId) { measurementId = id; apply(); } } };
-  window.addEventListener('storage', function (event) { if (event.key === key || event.key === null) { memory = read(); apply(); if (!memory) show(); } });
+  window.addEventListener('storage', function (event) { if (event.key === key || event.key === 'hkd-exclude-analytics' || event.key === null) { memory = read(); apply(); if (!memory) show(); } });
   setInterval(function () { if (memory && !valid(memory)) memory = null; apply(); if (!memory) show(); }, 60000);
   ['pushState', 'replaceState'].forEach(function (method) {
     var original = history[method];
