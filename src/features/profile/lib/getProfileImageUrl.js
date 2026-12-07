@@ -16,7 +16,7 @@ const getProfileImageUrl = (member) => {
       );
     } catch (e) {
       console.warn("Failed to parse Wix image URI using SDK:", e);
-      const match = url.match(/wix:image:\/\/v1\/([^\/]+)/);
+      const match = url.match(/wix:image:\/\/v1\/([^/]+)/);
       if (match && match[1]) {
         return `https://static.wixstatic.com/media/${match[1]}`;
       }

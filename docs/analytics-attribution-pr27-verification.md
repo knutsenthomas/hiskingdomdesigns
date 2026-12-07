@@ -34,7 +34,7 @@ Removed the separate pre-consent IP-geolocation request. Language and display re
 
 ## Navigation, login, cart and payment
 
-Nine browser tests run the actual production build and installed Wix SDK, with all service responses simulated and external writes blocked, as authorized by the user:
+Ten browser tests run the actual production build and installed Wix SDK, with all service responses simulated and external writes blocked, as authorized by the user:
 
 1. Consent buttons, footer settings, UTM, public links/back navigation, private profile and browser exclusion.
 2. Administrator exclusion before the first pageview.
@@ -45,6 +45,7 @@ Nine browser tests run the actual production build and installed Wix SDK, with a
 7. Cart quantity increase/decrease, reload persistence and removal with analytics rejected.
 8. Failed member lookup blocks analytics while the storefront remains available.
 9. Mobile viewport consent controls and GPC.
+10. Changing product size preserves entered customization and adds the chosen size/text to the cart.
 
 The login test exposed and fixed an existing SDK mismatch: the session token is returned as `result.data.sessionToken`. No real account credentials, orders, card charges, provider settlement or emails were used. Existing unit tests also cover checkout serializer output, translated product options, discounts/gift cards, shipping addresses, paid-order payloads and transaction deduplication.
 
@@ -54,16 +55,27 @@ After a clean `npm ci` in the isolated worktree:
 
 | Command | Result |
 | --- | --- |
-| `npm test` | 82 passed, zero failures/skips; now includes the previously omitted `.test.mjs` privacy test |
-| `npm run test:browser` | Production build succeeded; 9 browser tests passed, zero failures/skips |
+| `npm test` | 84 passed, zero failures/skips; now includes the previously omitted `.test.mjs` privacy test |
+| `npm run test:browser` | Production build succeeded; 10 browser tests passed, zero failures/skips |
 | `npm run test:analytics-wire` | 1 live-tag test passed; all collection calls aborted |
 | `git diff --check` | Passed |
-| `npm run lint` | Existing setup unavailable: `eslint: command not found`; ESLint is not declared/configured in this repository |
+| `npm run lint` | Passed with zero errors and zero warnings (`--max-warnings 0`) |
 
-Vite retains its existing warning that `src/lib/wix.js` is imported both statically and dynamically. npm reported existing dependency advisories; this PR adds only Playwright tooling and does not upgrade the application dependency tree. The lockfile also reconciles the already-declared `jose` root dependency.
+Vite retains its existing warning that `src/lib/wix.js` is imported both statically and dynamically. npm reported existing dependency advisories; this PR adds Playwright and ESLint tooling and does not change existing application dependency versions. The lockfile also reconciles the already-declared `jose` root dependency.
 
 For browser tests install Chromium with `npx playwright install chromium`. This machine used the existing Chromium 147 installation via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`; the override is optional. `PLAYWRIGHT_MODULE` is also available for an alternate tool installation, but the final run used the worktree's locked Playwright dependency.
 
 ## Release boundary
 
 Update this PR branch only. Preview builds are permitted. Production deployment requires the user's approval; do not merge or promote the preview as part of this task.
+
+
+## ESLint setup and follow-up validation
+
+Installed compatible ESLint 9, JavaScript recommended rules, React JSX usage detection, Hooks rules and Fast Refresh checks. The config covers browser JS/JSX, API and script Node files, service workers and JS/MJS tests. `npm run lint` treats warnings as failures; `npm run lint:fix` exposes the available automatic fixes. React Compiler migration rules are not enabled: this is a React 18 application without React Compiler. Existing context/provider exports are explicitly allowed by the Fast Refresh rule.
+
+Removed unused imports/bindings and unreachable code, cleaned redundant regex escapes, and removed duplicate translation keys while retaining their exact effective values (all language maps were compared with their pre-cleanup values using deep equality). The already-disabled chat-to-Slack function remains disabled; active incident notifications are unchanged.
+
+Fixed the size-parsing expression that previously always chose the first regex and never tried the English-size regex. Added two regression tests. Profile tab changes now read React Router search state, toast/review callbacks have stable dependencies, and product-option updates are separated from customization initialization. The added browser test confirms size changes preserve custom text and the cart receives both values.
+
+Six local `exhaustive-deps` exceptions document existing intentional boundaries: cart synchronization is driven by serialized user input rather than its own API responses; auth/storage listeners receive current data explicitly; cart/checkout prefill runs once to avoid replacing customer input; and two product-default effects reset only on product identity changes. All other hook-order and dependency checks remain errors. Empty catch blocks and unused catch bindings are allowed for the existing documented best-effort browser-storage/network fallbacks. No source directories are excluded to obtain a clean result.

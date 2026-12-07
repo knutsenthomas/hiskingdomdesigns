@@ -8,45 +8,14 @@ import AffiliateApplications from "../features/admin/panels/AffiliateApplication
 import CustomerPreview from "../features/admin/panels/CustomerPreview";
 import useMeta from "@/hooks/useMeta";
 import { useApp } from "@/contexts/AppContext";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useState, useEffect } from "react";
 import { wixClient } from "@/lib/wix";
 import { customerApi } from "@/lib/customerApi";
 import { getParsedWixStats } from "../features/admin/lib/getParsedWixStats";
 import { getParsedGaStats } from "../features/admin/lib/getParsedGaStats";
-import {
-  Activity,
-  ShoppingBag,
-  UserCheck,
-  ShoppingCart,
-  Globe,
-  Users,
-  Lock,
-  Calendar,
-  ShieldAlert,
-  DollarSign,
-  TrendingUp,
-  ShieldCheck,
-  ExternalLink,
-  Sparkles,
-  Search,
-  X,
-  Mail,
-  Phone,
-  MapPin,
-  Check,
-  Eye,
-  Zap,
-  MousePointerClick,
-  Clock,
-  ClipboardList,
-  ChevronRight,
-  RefreshCw,
-  ChevronUp,
-  ChevronDown,
-  Share2,
-} from "lucide-react";
+import { Activity, ShoppingBag, UserCheck, ShoppingCart, Globe, Users, Lock, Calendar, Search } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
 export default function Admin() {
@@ -55,8 +24,7 @@ export default function Admin() {
     "Administrasjonspanel for His Kingdom Designs.",
   );
 
-  const { showToast, isLoggedIn, member, products } = useApp();
-  const navigate = useNavigate();
+  const { showToast, isLoggedIn, member } = useApp();
   const { localizedPath } = useLanguage();
 
   // Navigation tabs: 'overview' | 'sales' | 'visits' | 'affiliates'
@@ -195,7 +163,7 @@ export default function Admin() {
     };
 
     fetchWixStats();
-  }, [isAdminUser, isAuthLoading, refreshKey]);
+  }, [isAdminUser, isAuthLoading, refreshKey, showToast]);
 
   // Fetch GA4 stats from serverless API
   useEffect(() => {
@@ -280,7 +248,7 @@ export default function Admin() {
     };
 
     fetchApps();
-  }, [activeSubTab, isAdminUser, isAuthLoading, refreshKey]);
+  }, [activeSubTab, isAdminUser, isAuthLoading, refreshKey, showToast]);
 
   const handleApprove = async (appId, appName) => {
     try {

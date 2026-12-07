@@ -487,7 +487,6 @@ const getParsedWixStats = (
 
   // Estimated visitors based on standard conversion rate (2.5%)
   const visitorsCount = Math.round(ordersCount / 0.025);
-  const prevVisitorsCount = Math.round(prevOrdersCount / 0.025);
   const conversionChange =
     ordersCount > 0 && visitorsCount > 0 ? "+0.1%" : "+0.0%";
 

@@ -1,5 +1,5 @@
 import PrivacyStorageInfo from '@/components/PrivacyStorageInfo';
-import React from 'react';
+
 import { motion } from 'framer-motion';
 import { ShieldCheck, Eye, Lock, FileText } from 'lucide-react';
 import CmsText from '@/components/CmsText';

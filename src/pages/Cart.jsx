@@ -1,13 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Trash2, ArrowLeft, ArrowRight, Truck, ShieldCheck, Heart } from 'lucide-react';
+import { Trash2, ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { wixClient } from '@/lib/wix';
 import useMeta from '@/hooks/useMeta';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getOptimizedWixImageUrl } from '@/lib/media';
-import { reportCheckoutIncident } from '@/lib/incidentAlerts';
+
 import CmsText from '@/components/CmsText';
 
 export default function Cart() {
@@ -23,7 +23,6 @@ export default function Cart() {
     removeFromCart,
     incrementQuantity,
     decrementQuantity,
-    clearCart,
     subtotal,
     shipping,
     total,
@@ -37,9 +36,7 @@ export default function Cart() {
     isApplyingGiftCard,
     applyGiftCardCode,
     removeGiftCard,
-    mapCartItemsToWixLineItems,
     isItemUnavailable,
-    forceSyncCartWithWix,
     isEstimated,
     isEstimating,
     estimateError,
@@ -48,10 +45,10 @@ export default function Cart() {
     clearEstimation,
     estimatedRates,
     selectedShippingRate,
-    selectShippingRate
+    selectShippingRate,
   } = useCart();
   const navigate = useNavigate();
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage] = useState('');
   const [hasReferral, setHasReferral] = useState(false);
 
   useEffect(() => {
@@ -94,6 +91,8 @@ export default function Cart() {
       }
     }
     loadMemberAddress();
+  // Prefill once on entry; later estimate updates must not reapply the saved address.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleCheckout = () => {

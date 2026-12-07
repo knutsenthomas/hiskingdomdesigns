@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Gift, Sparkles, Heart, HelpCircle, ChevronDown, ArrowRight } from 'lucide-react';
 import { useApp } from '@/contexts/AppContext';
@@ -16,6 +16,25 @@ const GIFT_FILTERS = [
   { id: 'small', label: 'Små gaver & stickers' },
   { id: 'posters', label: 'Plakater & bilder' }
 ];
+
+const faqItems = [
+    {
+      q: 'Hva er den beste kristne gaven til en konfirmant?',
+      a: 'Til konfirmasjon er våre hettegensere (hoodies) med bibelvers, t-skjorter med stilrent kors eller innrammede kunstplakater med kjente bibelord som Salme 23 eller Jesaja 40:31 blant de mest verdsatte gavene. De kombinerer moderne mote med et tidløst og styrkende trosbudskap.'
+    },
+    {
+      q: 'Hvilke gaver passer til dåp eller navnefest?',
+      a: 'Våre barneplakater og kunsttrykk med velsignelser og oppmuntrende bibelvers er ideelle til barnerommet. De gir en varig påminnelse om Guds omsorg og kjærlighet fra første stund.'
+    },
+    {
+      q: 'Hva kan jeg gi i gave til under 300 kr?',
+      a: 'Vi har et bredt utvalg av rimelige, men meningsfulle gaver! Våre keramikk-kopper med bibelord og pakker med vanntette klistremerker koster under 300 kr og sprer stor glede til morgenkaffen eller på skolen og kontoret.'
+    },
+    {
+      q: 'Hvor lang er leveringstiden, og hva med retur?',
+      a: 'Normal leveringstid er 2–3 uker i hele Norge. Vi tilbyr 14 dagers full angrerett fra pakken er levert, så mottakeren trygt kan bytte størrelse hvis det trengs.'
+    }
+  ];
 
 export default function KristneGaver() {
   const { products, isLoadingProducts } = useApp();
@@ -81,24 +100,6 @@ export default function KristneGaver() {
     setOpenFaq(prev => prev === index ? null : index);
   };
 
-  const faqItems = [
-    {
-      q: 'Hva er den beste kristne gaven til en konfirmant?',
-      a: 'Til konfirmasjon er våre hettegensere (hoodies) med bibelvers, t-skjorter med stilrent kors eller innrammede kunstplakater med kjente bibelord som Salme 23 eller Jesaja 40:31 blant de mest verdsatte gavene. De kombinerer moderne mote med et tidløst og styrkende trosbudskap.'
-    },
-    {
-      q: 'Hvilke gaver passer til dåp eller navnefest?',
-      a: 'Våre barneplakater og kunsttrykk med velsignelser og oppmuntrende bibelvers er ideelle til barnerommet. De gir en varig påminnelse om Guds omsorg og kjærlighet fra første stund.'
-    },
-    {
-      q: 'Hva kan jeg gi i gave til under 300 kr?',
-      a: 'Vi har et bredt utvalg av rimelige, men meningsfulle gaver! Våre keramikk-kopper med bibelord og pakker med vanntette klistremerker koster under 300 kr og sprer stor glede til morgenkaffen eller på skolen og kontoret.'
-    },
-    {
-      q: 'Hvor lang er leveringstiden, og hva med retur?',
-      a: 'Normal leveringstid er 2–3 uker i hele Norge. Vi tilbyr 14 dagers full angrerett fra pakken er levert, så mottakeren trygt kan bytte størrelse hvis det trengs.'
-    }
-  ];
 
   // Dynamic ItemList & FAQ JSON-LD Schema
   useEffect(() => {
@@ -150,7 +151,7 @@ export default function KristneGaver() {
       const el = document.getElementById(scriptId);
       if (el) el.remove();
     };
-  }, [giftProducts]);
+  }, [giftProducts, metaDesc]);
 
   return (
     <motion.main

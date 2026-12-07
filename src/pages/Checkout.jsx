@@ -1,17 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { 
-  ArrowLeft, 
-  ShieldCheck, 
-  Lock, 
-  Truck, 
-  Tag, 
-  Gift, 
-  CheckCircle2, 
-  AlertCircle, 
-  ChevronRight,
-  PackageCheck
-} from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ShieldCheck, Lock, Truck, Tag, Gift, AlertCircle, ChevronRight, PackageCheck } from 'lucide-react';
 import { useCart, cartItemKey } from '@/contexts/CartContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { wixClient } from '@/lib/wix';
@@ -44,8 +33,7 @@ const postalCodeIsComplete = (postalCode, country) => {
 };
 
 export default function Checkout() {
-  const { t, translateProduct, formatPrice, getActiveCurrency, localizedPath, language } = useLanguage();
-  const navigate = useNavigate();
+  const { t, translateProduct, formatPrice, localizedPath, language } = useLanguage();
 
   useMeta(
     t('cart.checkoutAndPayment') || 'Kasse & Betaling',
@@ -70,7 +58,6 @@ export default function Checkout() {
     startCheckoutRedirect,
     isEstimated,
     isEstimating,
-    estimateError,
     shippingAddress,
     setShippingAddress,
     clearEstimation,
@@ -101,7 +88,7 @@ export default function Checkout() {
   const [checkoutError, setCheckoutError] = useState('');
   const [couponInput, setCouponInput] = useState('');
   const [giftCardInput, setGiftCardInput] = useState('');
-  const [isMemberLoaded, setIsMemberLoaded] = useState(false);
+  const [, setIsMemberLoaded] = useState(false);
 
   // Debounce ref for postal code auto-estimation
   const debounceRef = useRef(null);
@@ -192,6 +179,8 @@ export default function Checkout() {
     }
 
     loadInitialData();
+  // Capture initial saved details once; rerunning would overwrite customer-entered fields.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Handle form field change

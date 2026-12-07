@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { motion } from 'framer-motion';
 import { Truck, RotateCcw, AlertCircle, HelpCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';

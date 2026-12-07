@@ -7,15 +7,12 @@ import path from 'path';
 import { getTranslatedProduct } from '../src/lib/productTranslations.js';
 import { merchantTypeKey } from './_merchant-titles.js';
 
-const SITE_ID = process.env.WIX_SITE_ID || '7682a906-41f6-4e8d-b0b1-bfdb5ee596e7';
-const API_KEY = process.env.WIX_API_KEY;
 const DOMAIN = 'https://hiskingdomdesigns.no';
-const WIX_CLIENT_ID = '82b2b70d-fb70-4b76-abfd-a2a70f38ac06';
+
 
 // In-memory cache for products and base HTML
 let cachedHtml = null;
-let productsCache = { data: null, timestamp: 0 };
-const CACHE_TTL_MS = 1000 * 60 * 15; // 15 minutes
+
 
 const routeTranslations = {
   about: { no: '/om-oss', en: '/om-oss', es: '/om-oss' },
@@ -241,7 +238,7 @@ const stripHtml = (html) => {
 const getWixImageUrl = (url, width = 1200, height = 630) => {
   if (!url || typeof url !== 'string') return `${DOMAIN}/hero_fashion.webp`;
   if (url.startsWith('wix:image://')) {
-    const match = url.match(/wix:image:\/\/v1\/([^\/]+)\/([^\s#?]+)/);
+    const match = url.match(/wix:image:\/\/v1\/([^/]+)\/([^\s#?]+)/);
     if (match && match[1]) {
       const imageId = match[1];
       const filename = match[2].replace(/\.(jpg|jpeg|png|avif|webp)$/i, '.webp');

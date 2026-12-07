@@ -16,3 +16,15 @@ test('English visitors see the English description, not Norwegian', () => {
   assert.doesNotMatch(en, /Filipperne/);
   assert.match(en, /ceramic mug/i);
 });
+
+
+test('dynamic product titles recognize both English and Norwegian size annotations', () => {
+  for (const name of ['Unlisted custom shirt size XL', 'Unlisted custom shirt str. XL']) {
+    assert.match(getTranslatedProduct({ id: 'size-regression', name }, 'en').name, /\(size xl\)/i);
+  }
+});
+
+test('product type words following size are not extracted as size values', () => {
+  const title = getTranslatedProduct({ id: 'size-regression', name: 'Unlisted custom shirt size stickers' }, 'en').name;
+  assert.doesNotMatch(title, /\(size stickers\)/i);
+});

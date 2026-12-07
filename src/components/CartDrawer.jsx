@@ -1,35 +1,30 @@
-import React, { useRef, useEffect, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Plus, Minus, Trash2, ArrowRight, ArrowLeft, ShoppingCart, Lock } from 'lucide-react';
+import { X, Plus, Minus, Trash2, ShoppingCart, Lock } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { getOptimizedWixImageUrl } from '@/lib/media';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { reportCheckoutIncident } from '@/lib/incidentAlerts';
+
 import CmsText from '@/components/CmsText';
 
 export default function CartDrawer() {
   const { t, translateProduct, formatPrice, getActiveCurrency, localizedPath } = useLanguage();
-  const { 
-    cartItems, 
-    isCartDrawerOpen, 
-    setIsCartDrawerOpen, 
-    incrementQuantity, 
-    decrementQuantity, 
-    removeFromCart, 
+  const {
+    cartItems,
+    isCartDrawerOpen,
+    setIsCartDrawerOpen,
+    incrementQuantity,
+    decrementQuantity,
+    removeFromCart,
     subtotal,
-    appliedCoupon,
-    appliedGiftCard,
-    mapCartItemsToWixLineItems,
     isItemUnavailable,
-    forceSyncCartWithWix,
-    startCheckoutRedirect
   } = useCart();
 
   const navigate = useNavigate();
   const drawerRef = useRef(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
-  const [checkoutError, setCheckoutError] = useState('');
+  const [checkoutError] = useState('');
 
   // Close drawer on ESC key
   useEffect(() => {

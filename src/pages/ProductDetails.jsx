@@ -5,7 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useApp, isProductOceaniaExclusive } from "@/contexts/AppContext";
 import { useCart } from "@/contexts/CartContext";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { resolveColor, PRODUCT_COLOR_ORDER_OVERRIDES } from "@/lib/colors";
 import { PRODUCT_COLOR_IMAGE_OVERRIDES } from "../features/product/lib/PRODUCT_COLOR_IMAGE_OVERRIDES";
 import { wixClient } from "@/lib/wix";
@@ -13,20 +13,9 @@ import { getOptimizedWixImageUrl } from "@/lib/media";
 import useMeta from "@/hooks/useMeta";
 import { buildProductSchema } from "@/lib/productSeo";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  ArrowLeft,
-  ChevronRight,
-  ChevronLeft,
-  Ruler,
-  Check,
-  ShoppingCart,
-  Heart,
-  Truck,
-  ShieldCheck,
-  X,
-} from "lucide-react";
-import { formatDescription } from "../features/product/lib/formatDescription";
-import CmsText from "@/components/CmsText";
+import { ArrowLeft, ChevronRight, Ruler, X } from "lucide-react";
+
+
 import ProductCard from "@/components/ProductCard";
 import { SizeGuideContent } from "../features/product/components/SizeGuideContent";
 
@@ -572,7 +561,7 @@ export default function ProductDetails() {
 
   // --- 3. Helper Functions ---
 
-  const loadReviews = async () => {
+  const loadReviews = useCallback(async () => {
     setIsLoadingReviews(true);
     let apiReviews = [];
     try {
@@ -623,7 +612,7 @@ export default function ProductDetails() {
       setRatingDistribution({ 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 });
     }
     setIsLoadingReviews(false);
-  };
+  }, [product?.id, productId]);
 
   // --- 4. Effect & Custom Hook Declarations ---
 
@@ -829,6 +818,8 @@ export default function ProductDetails() {
         }
       }
     }
+  // Defaults reset on product identity changes, never when the customer changes a selection.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product?.id]);
 
   // Preload all product images in parallel for instant gallery transitions
@@ -890,6 +881,12 @@ export default function ProductDetails() {
       }
       setSelectedOptions(initialOpts);
 
+    }
+  }, [product, selectedColor, selectedSize]);
+
+  // Product text fields reset only when the product data changes, not on size/color changes.
+  useEffect(() => {
+    if (product) {
       // 2. Initialize custom text fields
       const initialTexts = {};
       const initialModes = {};
@@ -1139,7 +1136,7 @@ export default function ProductDetails() {
     if (product) {
       loadReviews();
     }
-  }, [productId, product]);
+  }, [productId, product, loadReviews]);
 
   // Reset local state on product change
   useEffect(() => {
@@ -1154,6 +1151,8 @@ export default function ProductDetails() {
       }
       setQty(1);
     }
+  // Defaults reset on product identity changes, never when the customer changes a selection.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product?.id]);
 
   // Ensure selected quantity is not higher than available stock

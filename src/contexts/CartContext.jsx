@@ -1,5 +1,5 @@
 import { trackPaidOrder, trackCartEvent } from '@/lib/ecommerceAnalytics';
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import { createContext, useState, useEffect, useContext } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { resolveColor } from '@/lib/colors';
 import { mapCartItemsToWixLineItems as mapWixCartItems } from '@/lib/wixCartItems';
@@ -451,6 +451,8 @@ export const CartProvider = ({ children }) => {
       active = false;
       clearTimeout(timer);
     };
+  // Sync is keyed by user item/discount changes; API price/estimate updates must not requeue it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serializedCartItems, appliedCoupon?.code, appliedGiftCard?.code]);
   const resolveProductDetails = async (productId) => {
     if (productCache[productId]) {
@@ -652,6 +654,8 @@ export const CartProvider = ({ children }) => {
       window.removeEventListener('wix-auth-change', handleAuthChange);
       window.removeEventListener('storage', handleStorage);
     };
+  // Listener operations receive current cart data explicitly from storage/server, not render state.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Items that are sold out, or whose chosen variant no longer exists, cannot be bought.
@@ -1156,7 +1160,7 @@ export const CartProvider = ({ children }) => {
     if (cartItems.length === 0 && isEstimated) {
       clearEstimation();
     }
-  }, [cartItems.length]);
+  }, [cartItems.length, isEstimated]);
 
   const subtotal = cartItems.reduce((acc, item) => (isItemUnavailable(item) ? acc : acc + (item.price * item.quantity)), 0);
   

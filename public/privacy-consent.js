@@ -309,7 +309,7 @@
       }
       var privacy = Array.prototype.find.call(footer.querySelectorAll('a[href],button'), function (item) {
         if (item === settings) return false;
-        return /(?:^|\/)(?:privacy(?:-policy)?|personvern)(?:[\/#?]|$)/i.test(item.getAttribute('href') || '') ||
+        return /(?:^|\/)(?:privacy(?:-policy)?|personvern)(?:[/#?]|$)/i.test(item.getAttribute('href') || '') ||
           /^(?:personvern(?:erklæring)?|privacy(?: policy)?|privacidad)$/i.test(item.textContent.trim());
       });
       var target = footer.querySelector('[data-cookie-settings-slot]') || (privacy && privacy.parentElement) || footer;

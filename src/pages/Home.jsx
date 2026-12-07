@@ -1,27 +1,18 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Star, CheckCircle, Award, BookOpen, Users, Sparkles, Gift } from 'lucide-react';
+import { ArrowRight, Star, Award, BookOpen, Users } from 'lucide-react';
 import { useApp } from '@/contexts/AppContext';
-import ProductCard from '@/components/ProductCard';
+
 import BestsellerCarousel from '@/components/BestsellerCarousel';
-import ProductSkeleton from '@/components/ProductSkeleton';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+
+import { motion, useReducedMotion } from 'framer-motion';
 import CmsText from '@/components/CmsText';
 import useMeta from '@/hooks/useMeta';
 import { getOptimizedWixImageUrl } from '@/lib/media';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { fetchApprovedTestimonials } from '@/lib/testimonials';
 
-const smartTruncate = (text, maxLength = 150) => {
-  if (!text) return '';
-  if (text.length <= maxLength) return text;
-  let truncated = text.substring(0, maxLength);
-  const lastSpace = truncated.lastIndexOf(' ');
-  if (lastSpace > maxLength * 0.7) {
-    truncated = truncated.substring(0, lastSpace);
-  }
-  return truncated.replace(/[,;.\-\s]+$/, '') + '...';
-};
+
 
 const FALLBACK_INSTAGRAM_FEED = [
   {
@@ -208,7 +199,7 @@ export default function Home() {
     };
   }, []);
 
-  const { products, isLoadingProducts } = useApp();
+  const { products } = useApp();
   const navigate = useNavigate();
 
   const scrollToSection = (id) => {
@@ -229,9 +220,9 @@ export default function Home() {
   const currentSet = CATEGORY_SETS[dayOfWeek];
 
   const [plansList, setPlansList] = useState([]);
-  const [isLoadingPlans, setIsLoadingPlans] = useState(true);
+  const [, setIsLoadingPlans] = useState(true);
   const [testimonialsList, setTestimonialsList] = useState([]);
-  const [isLoadingTestimonials, setIsLoadingTestimonials] = useState(true);
+  const [, setIsLoadingTestimonials] = useState(true);
 
   const [testimonialIndex, setTestimonialIndex] = useState(0);
   const reduceMotion = useReducedMotion();
@@ -471,7 +462,7 @@ export default function Home() {
             if (earliestIndex !== -1) {
               trimmed = trimmed.substring(0, earliestIndex).trim();
               if (trimmed) {
-                trimmed = trimmed.replace(/[:,\-\s\.]+$/, '') + '.';
+                trimmed = trimmed.replace(/[:,\-\s.]+$/, '') + '.';
                 cleanParagraphs.push(trimmed);
               }
               break;
@@ -1161,7 +1152,6 @@ export default function Home() {
                   const plan = getTranslatedPlan(p);
                   const planId = plan._id;
                   const priceVal = plan.price?.amount || plan.pricing?.price?.value || '0';
-                  const currencyVal = plan.price?.currency || plan.pricing?.price?.currency || 'kr';
                   const isRecurring = 
                     !!plan.pricing?.subscription || 
                     !!plan.pricing?.prices?.some(p => p.cycleDuration || p.duration?.unit === 'MONTH') ||

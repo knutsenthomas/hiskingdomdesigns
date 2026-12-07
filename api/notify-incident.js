@@ -28,12 +28,10 @@ export default async function handler(req, res) {
       source = 'Checkout',
       errorMessage = 'Ukjent feil',
       errorCode = 'UNKNOWN_ERROR',
-      details = null,
       cartItems = [],
       customerEmail = null,
-      customerName = null,
       url = '',
-      userAgent = ''
+      userAgent = '',
     } = req.body || {};
 
     const slackWebhookUrl = process.env.SLACK_WEBHOOK_URL;

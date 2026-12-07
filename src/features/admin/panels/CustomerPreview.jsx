@@ -1,4 +1,4 @@
-import React from "react";
+
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Mail, MapPin, ShoppingBag, ExternalLink } from "lucide-react";
 

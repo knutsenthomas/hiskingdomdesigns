@@ -165,7 +165,7 @@ export default async function handler(req, res) {
       const tooSmall = main && main.width && main.height && (main.width < 250 || main.height < 250);
       let imageUrl = (tooSmall ? largest : main)?.url || '';
       if (imageUrl.startsWith('wix:image://')) {
-        const match = imageUrl.match(/wix:image:\/\/v1\/([^\/]+)\/([^\s#?]+)/);
+        const match = imageUrl.match(/wix:image:\/\/v1\/([^/]+)\/([^\s#?]+)/);
         if (match && match[1]) {
           const imageId = match[1];
           const filename = match[2];

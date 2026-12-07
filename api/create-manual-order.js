@@ -66,7 +66,7 @@ export default async function handler(req, res) {
     // Format phone to E.164 (+47XXXXXXXX for Norwegian numbers)
     let formattedPhone = null;
     if (buyerPhone) {
-      const cleaned = String(buyerPhone).trim().replace(/[\s\-\.\(\)\/]/g, '');
+      const cleaned = String(buyerPhone).trim().replace(/[\s\-.()/]/g, '');
       if (cleaned.startsWith('00')) {
         formattedPhone = '+' + cleaned.slice(2);
       } else if (cleaned.startsWith('+')) {

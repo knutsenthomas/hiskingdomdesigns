@@ -64,7 +64,7 @@ const AUDIENCE = [
 const CLOTHES = ['tshirt', 'hoodie', 'sweater', 'zip', 'longsleeve', 'joggers'];
 
 const tidy = s => s
-  .replace(/[«»"“”​]/g, '')
+  .replace(/[«»"“”\u200b]/g, '')
   .replace(/\(\s*\)/g, '')
   .replace(/\(\s*(mug|cup|kopp|taza)\s*\)/gi, '')
   .replace(/\s*[|/]\s*$/, '')

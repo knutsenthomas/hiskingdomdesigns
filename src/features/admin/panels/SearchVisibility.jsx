@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, ShoppingBag, RefreshCw, AlertTriangle } from "lucide-react";
 import { wixClient } from "@/lib/wix";
 

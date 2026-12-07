@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { translations } from '@/lib/translations';
 import { getTranslatedProduct } from '@/lib/productTranslations';
 import { detectLanguageFromPath, getLocalizedPath, routeTranslations } from '@/lib/localizedRoutes';
@@ -76,7 +76,7 @@ export const LanguageProvider = ({ children }) => {
       // Look for the route key of the current pathname
       let routeKey = null;
       for (const [key, langs] of Object.entries(routeTranslations)) {
-        for (const [lang, pathVal] of Object.entries(cleanPath === '/' ? {} : langs)) {
+        for (const [, pathVal] of Object.entries(cleanPath === '/' ? {} : langs)) {
           if (cleanPath === pathVal) {
             routeKey = key;
             break;

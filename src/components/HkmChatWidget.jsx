@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+
 import { Send } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '@/contexts/AppContext';
@@ -273,9 +273,9 @@ export default function HkmChatWidget() {
   const [emailInput, setEmailInput] = useState('');
   const [nameInput, setNameInput] = useState('');
   const [emailError, setEmailError] = useState('');
-  const [isSavingEmail, setIsSavingEmail] = useState(false);
-  const [emailSubmittedSuccess, setEmailSubmittedSuccess] = useState(false);
-  const [hasUserSentMessage, setHasUserSentMessage] = useState(false);
+
+  const [, setEmailSubmittedSuccess] = useState(false);
+  const [, setHasUserSentMessage] = useState(false);
 
   // Purge any old anonymous conversations that lock the Wix Owner App
   useEffect(() => {
@@ -384,52 +384,7 @@ export default function HkmChatWidget() {
     return null;
   };
 
-  const handleSaveEmail = async (e) => {
-    if (e) e.preventDefault();
-    if (!emailInput || !emailInput.includes('@')) return;
-    const cleanEmail = emailInput.trim().toLowerCase();
-    setIsSavingEmail(true);
-    try {
-      safeStorage.setItem('hkd-chat-user-email', cleanEmail);
-      setUserEmail(cleanEmail);
-      setEmailSubmittedSuccess(true);
 
-      const activeConvId = await ensureConversation(cleanEmail);
-
-      // Dispatch a notification message into Wix Inbox so Thomas gets a push notification with the customer's email!
-      if (activeConvId) {
-        const host = window.location.origin;
-        await fetch(`${host}/api/send-message`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            conversationId: activeConvId,
-            message: {
-              direction: 'PARTICIPANT_TO_BUSINESS',
-              visibility: 'BUSINESS_AND_PARTICIPANT',
-              content: {
-                basic: {
-                  items: [{ text: `📬 Kunden oppga e-postadresse for svar: ${cleanEmail}` }]
-                }
-              }
-            }
-          })
-        });
-      }
-
-      notifySlackChatMessage({
-        userMessage: `[Kunden la igjen e-post for svar]: ${cleanEmail}`,
-        customerEmail: cleanEmail,
-        customerName: cleanEmail.split('@')[0],
-        mode: 'live',
-        conversationId: activeConvId || conversationId
-      });
-    } catch (err) {
-      console.warn('[HKD Chat] Error saving email:', err);
-    } finally {
-      setIsSavingEmail(false);
-    }
-  };
 
   // Send message handler (Hybrid: Instant UI + Wix push + Live Sync)
   const handleSendMessage = async (textToSend, options = {}) => {

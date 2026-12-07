@@ -381,12 +381,12 @@ export const AppProvider = ({ children }) => {
     return wishlist.some(p => p.id === productId);
   };
 
-  const showToast = (message) => {
+  const showToast = React.useCallback((message) => {
     setToastMessage(message);
     setTimeout(() => {
       setToastMessage(null);
     }, 4000);
-  };
+  }, []);
 
   // Update CMS Content with resilient Firestore persistence and auto-translation
   const updateCmsContent = async (slug, value, options = { autoTranslate: true }) => {
@@ -883,7 +883,7 @@ export const AppProvider = ({ children }) => {
       'finnes', 'skjer', 'hvordan', 'opp', 'ut', 'inn', 'av'
     ]);
     const words = lower
-      .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "")
+      .replace(/[.,/#!$%^&*;:{}=\-_`~()?]/g, "")
       .split(/\s+/)
       .filter(w => w.length > 1 && !stopWords.has(w));
 
@@ -1066,7 +1066,7 @@ export const AppProvider = ({ children }) => {
     }
 
     // 0. Clean greeting check
-    const cleanGreeting = lower.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()!?]/g, ' ').trim();
+    const cleanGreeting = lower.replace(/[.,/#!$%^&*;:{}=\-_`~()!?]/g, ' ').trim();
     const isPureGreeting = (
       cleanGreeting === 'hei' ||
       cleanGreeting === 'hallo' ||
