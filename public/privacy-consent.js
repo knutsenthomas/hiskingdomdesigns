@@ -29,6 +29,13 @@
   var previouslyAllowed = false;
   var mediaWasAllowed = false;
   var lastPage = '';
+  var previousLocation = '';
+  var referrerUsed = false;
+  var entryIsPublic = publicPage();
+  var identityResolved = config.waitForIdentity !== 'true';
+  var internalTraffic = false;
+  var excluded = false;
+  try { excluded = localStorage.getItem('hkd-exclude-analytics') === '1'; } catch (_) {}
 
   function validId(value) { return /^G-[A-Z0-9]+$/.test(value || ''); }
   function valid(value) {
@@ -41,15 +48,19 @@
     catch (_) { return null; }
   }
   function publicPage(pathname) {
-    return !/(^|\/)(admin|login|logg-inn|minside|account|profile|profil|checkout|betaling|kasse|portal|auth|oauth-callback|set-password|reset-password)(\/|\.|$)/i.test(pathname || location.pathname);
+    return !/(^|\/)(admin|login|logg-inn|minside|account|profile|profil|checkout|betaling|kasse|pago|perfil|cancel-order|angre-kjop|cancelar-pedido|portal|auth|oauth-callback|set-password|reset-password)(\/|\.|$)/i.test(pathname || location.pathname);
   }
   function hasConsent(category) {
     return !!valid(memory) && memory[category] === true && (['media', 'offline'].includes(category) || navigator.globalPrivacyControl !== true);
   }
+  function analyticsCookiesAllowed() {
+    return hasConsent('analytics') && ['hiskingdomdesigns.no', 'www.hiskingdomdesigns.no'].includes(location.hostname) && !excluded && !internalTraffic;
+  }
   function allows(category) {
     if (category === 'analytics') {
       if (!['hiskingdomdesigns.no', 'www.hiskingdomdesigns.no'].includes(location.hostname)) return false;
-      try { if (localStorage.getItem('hkd-exclude-analytics') === '1') return false; } catch (_) {}
+      if (!identityResolved || internalTraffic || excluded) return false;
+      if (/[?&](edit|cms|admin)=(1|true)(?:&|$)/i.test(location.search)) return false;
     }
     return hasConsent(category) && (['media', 'offline'].includes(category) || publicPage());
   }
@@ -90,7 +101,7 @@
       var name = item.split('=')[0].trim();
       var analyticsCookie = /^(_ga(?:_|$)|_gid$|_gat)/i.test(name);
       var marketingCookie = /^(_gcl_|_fbp$|_fbc$|goaffpro|aff_ref$)/i.test(name) || (!!config.affiliate && /^(ref|gfp_v_id|gfp_v_expires)$/.test(name));
-      if (!(analyticsCookie && !allows('analytics')) && !(marketingCookie && !hasConsent('marketing'))) return;
+      if (!(analyticsCookie && !analyticsCookiesAllowed()) && !(marketingCookie && !hasConsent('marketing'))) return;
       domains.forEach(function (domain) { paths.forEach(function (path) {
         document.cookie = name + '=; Max-Age=0; path=' + path + ';' + (domain ? ' domain=' + domain + ';' : '');
       }); });
@@ -106,25 +117,38 @@
     return clean.href;
   }
   function analyticsReferrer() {
+    // Login and payment callbacks must not become new referral sources.
+    if (!entryIsPublic) return '';
     try {
       var ref = new URL(document.referrer);
-      return /^https?:$/.test(ref.protocol) && ref.origin !== location.origin ? ref.origin + '/' : '';
+      return /^https?:$/.test(ref.protocol) && !['hiskingdomdesigns.no', 'www.hiskingdomdesigns.no'].includes(ref.hostname) ? ref.origin + '/' : '';
     } catch (_) { return ''; }
   }
-  function setInternalTraffic(excluded) {
+  function setInternalTraffic(value) {
+    excluded = value === true;
+    var saved = true;
     try {
       if (excluded) localStorage.setItem('hkd-exclude-analytics', '1');
       else localStorage.removeItem('hkd-exclude-analytics');
-      location.reload();
-    } catch (_) { return false; }
-    return true;
+    } catch (_) { saved = false; }
+    apply();
+    return saved;
+  }
+  function setAnalyticsIdentity(resolved, internal) {
+    identityResolved = resolved === true;
+    internalTraffic = internal === true;
+    if (internalTraffic) setInternalTraffic(true);
+    else apply();
   }
   function pageView() {
     if (!allows('analytics') || !measurementId || !loadedIds.includes(measurementId)) return;
     var page = measurementId + ':' + location.pathname;
     if (page === lastPage) return;
     lastPage = page;
-    window.gtag('event', 'page_view', { send_to: measurementId, page_location: analyticsLocation(), page_referrer: analyticsReferrer(), page_title: config.title || location.hostname });
+    window.gtag('set', { page_location: analyticsLocation(), page_referrer: previousLocation || (referrerUsed ? '' : analyticsReferrer()), page_title: config.title || location.hostname });
+    window.gtag('event', 'page_view', { send_to: measurementId, page_location: analyticsLocation(), page_referrer: previousLocation || (referrerUsed ? '' : analyticsReferrer()), page_title: config.title || location.hostname });
+    previousLocation = location.origin + location.pathname;
+    referrerUsed = true;
   }
   function apply() {
     var analytics = allows('analytics');
@@ -133,7 +157,7 @@
     window.gtag('consent', 'update', consentState());
     if (!analytics || !marketing) clearOptionalCookies();
     // Removing a script cannot stop an already running tracker. Reload after revocation.
-    if ((!analytics && previouslyAllowed) || (!marketing && affiliateLoaded) || (mediaWasAllowed && !allows('media'))) {
+    if ((!hasConsent('analytics') && previouslyAllowed) || (!hasConsent('marketing') && affiliateLoaded) || (mediaWasAllowed && !allows('media'))) {
       emit();
       window.hkd_silent_reload = true;
       location.reload();
@@ -152,6 +176,7 @@
       document.head.appendChild(script);
     }
     if (analytics) pageView();
+    else { lastPage = ''; previousLocation = ''; }
     if (marketing && config.affiliate && !affiliateLoaded) {
       affiliateLoaded = true;
       var affiliate = document.createElement('script');
@@ -227,7 +252,8 @@
     var internal = document.createElement('label');
     internal.style.cssText = 'display:flex;gap:12px;margin:10px 0';
     var internalInput = document.createElement('input'); internalInput.type = 'checkbox';
-    try { internalInput.checked = localStorage.getItem('hkd-exclude-analytics') === '1'; } catch (_) {}
+    internalInput.checked = excluded || internalTraffic;
+    internalInput.disabled = internalTraffic;
 
     internal.append(internalInput, document.createTextNode(english ? 'Exclude this browser from analytics' : spanish ? 'Excluir este navegador de las estadísticas' : 'Ekskluder denne nettleseren fra besøksstatistikk'));
     choices.appendChild(internal);
@@ -235,7 +261,11 @@
     var note = document.createElement('p'); note.textContent = words[8]; note.style.cssText = 'font-size:13px;margin:12px 0;color:' + palette.muted; banner.appendChild(note);
     if (config.privacy) { var link = document.createElement('a'); link.href = config.privacy; link.textContent = words[7]; link.style.cssText = 'color:' + palette.focus + ';text-decoration:underline'; banner.appendChild(link); }
     var buttons = document.createElement('div'); buttons.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;margin-top:16px';
-    [function () { choose(false, false, false, false); }, function () { choose(true, !!config.affiliate, mediaEnabled, offlineEnabled); }, function () { try { if (internalInput.checked) localStorage.setItem('hkd-exclude-analytics', '1'); else localStorage.removeItem('hkd-exclude-analytics'); } catch (_) {} choose(toggles.analytics.checked, !!toggles.marketing && toggles.marketing.checked, !!toggles.media && toggles.media.checked, !!toggles.offline && toggles.offline.checked); }].forEach(function (action, index) {
+    function saveExclusion() {
+      excluded = internalTraffic || internalInput.checked;
+      try { if (excluded) localStorage.setItem('hkd-exclude-analytics', '1'); else localStorage.removeItem('hkd-exclude-analytics'); } catch (_) {}
+    }
+    [function () { saveExclusion(); choose(false, false, false, false); }, function () { saveExclusion(); choose(true, !!config.affiliate, mediaEnabled, offlineEnabled); }, function () { saveExclusion(); choose(toggles.analytics.checked, !!toggles.marketing && toggles.marketing.checked, !!toggles.media && toggles.media.checked, !!toggles.offline && toggles.offline.checked); }].forEach(function (action, index) {
       var button = document.createElement('button'); button.type = 'button'; button.textContent = words[4 + index];
       if (index === 2) { button.textContent = spanish ? 'Personalizar' : english ? 'Customize' : 'Tilpass'; button.setAttribute('aria-controls', choices.id); button.setAttribute('aria-expanded', 'false'); } button.style.cssText = 'flex:1 1 150px;min-height:44px;border:1px solid ' + palette.buttonBorder + ';border-radius:9px;padding:10px 14px;background:' + palette.button + ';color:' + palette.buttonText + ';font:600 14px system-ui;cursor:pointer'; button.onclick = function () {
         if (index === 2 && !customizing) {
@@ -359,9 +389,9 @@
     window.addEventListener('siteprivacychange', updateMedia);
     new MutationObserver(updateMedia).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-privacy-src', 'data-privacy-srcdoc'] });
   }
-  window.SitePrivacy = { setInternalTraffic: setInternalTraffic, loadStripe: loadStripeSdk, protectMediaHtml: protectMediaHtml, allows: allows, choose: choose, show: show, cleanEvent: cleanEvent, pageView: pageView,
+  window.SitePrivacy = { setAnalyticsIdentity: setAnalyticsIdentity, setInternalTraffic: setInternalTraffic, loadStripe: loadStripeSdk, protectMediaHtml: protectMediaHtml, allows: allows, choose: choose, show: show, cleanEvent: cleanEvent, pageView: pageView,
     setMeasurementId: function (id) { if (validId(id) && id !== measurementId) { measurementId = id; apply(); } } };
-  window.addEventListener('storage', function (event) { if (event.key === key || event.key === 'hkd-exclude-analytics' || event.key === null) { memory = read(); apply(); if (!memory) show(); } });
+  window.addEventListener('storage', function (event) { if (event.key === key || event.key === 'hkd-exclude-analytics' || event.key === null) { memory = read(); try { excluded = localStorage.getItem('hkd-exclude-analytics') === '1'; } catch (_) {} apply(); if (!memory) show(); } });
   setInterval(function () { if (memory && !valid(memory)) memory = null; apply(); if (!memory) show(); }, 60000);
   ['pushState', 'replaceState'].forEach(function (method) {
     var original = history[method];

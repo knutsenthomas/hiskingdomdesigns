@@ -562,7 +562,7 @@ export default function Profile() {
       const result = await wixClient.auth.login({ email, password });
       if (result.loginState === "SUCCESS") {
         const tokens = await wixClient.auth.getMemberTokensForDirectLogin(
-          result.sessionToken,
+          result.data?.sessionToken || result.sessionToken,
         );
         await wixClient.auth.setTokens(tokens);
         setIsLoggedIn(true);
