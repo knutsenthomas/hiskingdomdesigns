@@ -47,6 +47,10 @@
     return !!valid(memory) && memory[category] === true && (['media', 'offline'].includes(category) || navigator.globalPrivacyControl !== true);
   }
   function allows(category) {
+    if (category === 'analytics') {
+      if (!['hiskingdomdesigns.no', 'www.hiskingdomdesigns.no'].includes(location.hostname)) return false;
+      try { if (localStorage.getItem('hkd-exclude-analytics') === '1') return false; } catch (_) {}
+    }
     return hasConsent(category) && (['media', 'offline'].includes(category) || publicPage());
   }
   function cleanEvent(event) {
@@ -92,12 +96,27 @@
       }); });
     });
   }
+  function analyticsLocation() {
+    var url = new URL(location.href);
+    var clean = new URL(url.origin + url.pathname);
+    ['utm_source','utm_medium','utm_campaign','utm_id','utm_content','utm_term'].forEach(function (key) {
+      var value = url.searchParams.get(key);
+      if (value && /^[a-zA-Z0-9 _.-]{1,100}$/.test(value)) clean.searchParams.set(key, value);
+    });
+    return clean.href;
+  }
+  function analyticsReferrer() {
+    try {
+      var ref = new URL(document.referrer);
+      return /^https?:$/.test(ref.protocol) && ref.origin !== location.origin ? ref.origin + '/' : '';
+    } catch (_) { return ''; }
+  }
   function pageView() {
     if (!allows('analytics') || !measurementId || !loadedIds.includes(measurementId)) return;
     var page = measurementId + ':' + location.pathname;
     if (page === lastPage) return;
     lastPage = page;
-    window.gtag('event', 'page_view', { send_to: measurementId, page_location: location.origin + location.pathname, page_referrer: '', page_title: config.title || location.hostname });
+    window.gtag('event', 'page_view', { send_to: measurementId, page_location: analyticsLocation(), page_referrer: analyticsReferrer(), page_title: config.title || location.hostname });
   }
   function apply() {
     var analytics = allows('analytics');
@@ -118,7 +137,7 @@
       loadedIds.push(measurementId);
       window['ga-disable-' + measurementId] = false;
       window.gtag('js', new Date());
-      window.gtag('config', measurementId, { send_page_view: false, page_location: location.origin + location.pathname, page_referrer: '', page_title: config.title || location.hostname, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_expires: 15552000, cookie_update: false });
+      window.gtag('config', measurementId, { send_page_view: false, page_location: analyticsLocation(), page_referrer: analyticsReferrer(), page_title: config.title || location.hostname, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_expires: 15552000, cookie_update: false });
       var script = document.createElement('script');
       script.async = true;
       script.src = 'https://www.googletagmanager.com/gtag/js?id=' + measurementId;
