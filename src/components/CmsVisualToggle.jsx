@@ -70,6 +70,17 @@ export default function CmsVisualToggle() {
   // anyone could set them, so admin now requires a logged-in admin member.
   void localRole; void isCmsAuthorized;
 
+  // Remember this browser as internal traffic after a verified member match.
+  React.useEffect(() => {
+    if (!member || !isAdminUser || isDevelopment) return;
+    try {
+      if (localStorage.getItem('hkd-exclude-analytics') !== '1') {
+        localStorage.setItem('hkd-exclude-analytics', '1');
+        window.location.reload();
+      }
+    } catch (_) { /* Storage may be unavailable. */ }
+  }, [member, isAdminUser, isDevelopment]);
+
   // If opened with ?edit=1 or ?cms=1 or ?admin=true, activate editing mode and remember authorization
   React.useEffect(() => {
     if (isAdminUser && isUrlAdmin) {
