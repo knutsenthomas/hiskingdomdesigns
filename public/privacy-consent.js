@@ -111,6 +111,14 @@
       return /^https?:$/.test(ref.protocol) && ref.origin !== location.origin ? ref.origin + '/' : '';
     } catch (_) { return ''; }
   }
+  function setInternalTraffic(excluded) {
+    try {
+      if (excluded) localStorage.setItem('hkd-exclude-analytics', '1');
+      else localStorage.removeItem('hkd-exclude-analytics');
+      location.reload();
+    } catch (_) { return false; }
+    return true;
+  }
   function pageView() {
     if (!allows('analytics') || !measurementId || !loadedIds.includes(measurementId)) return;
     var page = measurementId + ':' + location.pathname;
@@ -216,6 +224,13 @@
     if (navigator.globalPrivacyControl === true) {
       var gpc = document.createElement('p'); gpc.textContent = english ? 'Global Privacy Control is enabled. Optional tracking stays off.' : spanish ? 'Global Privacy Control está activado. El seguimiento opcional permanece desactivado.' : 'Global Privacy Control er aktivert. Valgfri sporing holdes avslått.'; choices.appendChild(gpc);
     }
+    var internal = document.createElement('label');
+    internal.style.cssText = 'display:flex;gap:12px;margin:10px 0';
+    var internalInput = document.createElement('input'); internalInput.type = 'checkbox';
+    try { internalInput.checked = localStorage.getItem('hkd-exclude-analytics') === '1'; } catch (_) {}
+    internalInput.onchange = function () { setInternalTraffic(internalInput.checked); };
+    internal.append(internalInput, document.createTextNode(english ? 'Exclude this browser from analytics' : spanish ? 'Excluir este navegador de las estadísticas' : 'Ekskluder denne nettleseren fra besøksstatistikk'));
+    choices.appendChild(internal);
     banner.appendChild(choices);
     var note = document.createElement('p'); note.textContent = words[8]; note.style.cssText = 'font-size:13px;margin:12px 0;color:' + palette.muted; banner.appendChild(note);
     if (config.privacy) { var link = document.createElement('a'); link.href = config.privacy; link.textContent = words[7]; link.style.cssText = 'color:' + palette.focus + ';text-decoration:underline'; banner.appendChild(link); }
@@ -344,7 +359,7 @@
     window.addEventListener('siteprivacychange', updateMedia);
     new MutationObserver(updateMedia).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-privacy-src', 'data-privacy-srcdoc'] });
   }
-  window.SitePrivacy = { loadStripe: loadStripeSdk, protectMediaHtml: protectMediaHtml, allows: allows, choose: choose, show: show, cleanEvent: cleanEvent, pageView: pageView,
+  window.SitePrivacy = { setInternalTraffic: setInternalTraffic, loadStripe: loadStripeSdk, protectMediaHtml: protectMediaHtml, allows: allows, choose: choose, show: show, cleanEvent: cleanEvent, pageView: pageView,
     setMeasurementId: function (id) { if (validId(id) && id !== measurementId) { measurementId = id; apply(); } } };
   window.addEventListener('storage', function (event) { if (event.key === key || event.key === null) { memory = read(); apply(); if (!memory) show(); } });
   setInterval(function () { if (memory && !valid(memory)) memory = null; apply(); if (!memory) show(); }, 60000);
