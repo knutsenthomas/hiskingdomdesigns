@@ -10,7 +10,6 @@
     "build": "vite build",
     "lint": "eslint . --max-warnings 0",
     "preview": "vite preview",
-    "test:analytics-wire": "node --test tests/browser/ga-wire.mjs",
     "lint:fix": "eslint . --fix --max-warnings 0"
   },
   "dependencies": {
