@@ -126,6 +126,8 @@ export default function Privacy() {
             />
           </div>
           <PrivacyStorageInfo language={language} />
+          {/* Kept up to date by Hub's daily scan (hub.tk-design.no). */}
+          <div data-cookie-declaration className="overflow-x-auto text-sm" />
         </section>
 
         {/* Section 5 */}
