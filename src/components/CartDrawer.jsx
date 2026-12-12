@@ -7,6 +7,7 @@ import { getOptimizedWixImageUrl } from '@/lib/media';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 import CmsText from '@/components/CmsText';
+import { ChristmasCartNote } from '@/components/ChristmasNotice';
 
 export default function CartDrawer() {
   const { t, translateProduct, formatPrice, getActiveCurrency, localizedPath } = useLanguage();
@@ -241,6 +242,7 @@ export default function CartDrawer() {
             {/* Footer / Summary */}
             {cartItems.length > 0 && (
               <div className="border-t border-outline-variant/30 p-6 bg-parchment/10 space-y-4 shrink-0">
+                <ChristmasCartNote />
                 <div className="flex items-center justify-between text-onyx">
                   <span className="text-sm font-semibold">
                     <CmsText slug="cart-subtotal-label" fallback={t('cart.subtotal')} />

@@ -615,7 +615,7 @@ export default function Checkout() {
 
           {/* RIGHT COLUMN: Order Summary & Pay Button (5 Cols) */}
           <aside className="lg:col-span-5 space-y-6">
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-outline-variant/40 p-6 sm:p-8 shadow-sm space-y-6 sticky top-24">
+            <div className="bg-white rounded-2xl sm:rounded-3xl border border-outline-variant/40 p-6 sm:p-8 shadow-sm space-y-6 sticky top-[calc(6rem+var(--announcement-h,0px))]">
               <CmsText
                 slug="checkout.summaryHeader"
                 fallback="Ordresammendrag"

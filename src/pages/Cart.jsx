@@ -9,6 +9,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { getOptimizedWixImageUrl } from '@/lib/media';
 
 import CmsText from '@/components/CmsText';
+import { ChristmasCartNote } from '@/components/ChristmasNotice';
 
 export default function Cart() {
   const { member } = useApp();
@@ -227,9 +228,10 @@ export default function Cart() {
         </div>
 
         {/* Summary Column */}
-        <aside className="lg:col-span-4 sticky top-28">
+        <aside className="lg:col-span-4 sticky top-[calc(7rem+var(--announcement-h,0px))]">
           <div className="bg-white p-8 rounded-2xl shadow-md border border-outline-variant/20">
             <CmsText slug="cart-summary-title" fallback={t('cart.summary')} as="h2" className="font-headline-md text-headline-md mb-6 border-b border-parchment pb-4 text-onyx" />
+            <ChristmasCartNote className="mb-6" />
             <div className="space-y-4 mb-8">
               <div className="flex justify-between font-body-md text-secondary">
                 <CmsText slug="cart-subtotal-label" fallback={t('cart.subtotal')} as="span" />
