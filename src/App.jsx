@@ -5,6 +5,7 @@ import { CartProvider } from '@/contexts/CartContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import { ChristmasBanner } from '@/components/ChristmasNotice';
 import HkmChatWidget from '@/components/HkmChatWidget';
 import CookieConsent from '@/components/CookieConsent';
 import Home from '@/pages/Home'; // Static import for Home page to load instantly without fallback
@@ -215,7 +216,11 @@ function MainLayout() {
   }, []);
 
   return (
-    <div className="flex flex-col min-h-screen bg-parchment text-onyx selection:bg-terracotta selection:text-white relative">
+    <div
+      className="flex flex-col min-h-screen bg-parchment text-onyx selection:bg-terracotta selection:text-white relative"
+      style={{ paddingTop: 'var(--announcement-h, 0px)' }}
+    >
+      <ChristmasBanner />
       <Header />
       <div className="flex-grow">
         <Suspense fallback={
