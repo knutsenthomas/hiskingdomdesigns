@@ -326,7 +326,7 @@ export default function HkmChatWidget() {
 
   // Ensure Wix Conversation exists with CRM contact so Wix Owner App unlocks replies
   const ensureConversation = async (explicitEmail = null, explicitName = null) => {
-    const emailToUse = explicitEmail || userEmail || (isLoggedIn && member ? getMemberEmail(member) : null);
+    const emailToUse = explicitEmail || (isLoggedIn && member ? getMemberEmail(member) : '') || userEmail || null;
     const nameToUse = explicitName || userName || displayName || (emailToUse ? emailToUse.split('@')[0] : null);
 
     const isContactConv = safeStorage.getItem('hkd-chat-is-contact-conv') === 'true';
@@ -395,7 +395,7 @@ export default function HkmChatWidget() {
     const isQuickReply = options.isQuickReply === true;
 
     // Check pre-chat email requirement when message is pushed to Wix
-    let senderEmail = userEmail || (isLoggedIn && member ? getMemberEmail(member) : '');
+    let senderEmail = (isLoggedIn && member ? getMemberEmail(member) : '') || userEmail;
     let senderName = userName || displayName || '';
 
     if (!skipWixPush && !isLoggedIn && !senderEmail) {
@@ -846,8 +846,8 @@ export default function HkmChatWidget() {
                   <div className="flex items-center gap-1.5 text-onyx/75 truncate">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                     <span className="truncate">
-                      {language === 'en' ? 'Replying to' : (language === 'es' ? 'Respondiendo a' : 'Svar sendes til')}:{' '}
-                      <strong className="text-onyx font-semibold">{userEmail || getMemberEmail(member)}</strong>
+                      {language === 'en' ? 'We will reply to you at' : (language === 'es' ? 'Te responderemos a' : 'Vi svarer deg på')}:{' '}
+                      <strong className="text-onyx font-semibold">{(isLoggedIn && member ? getMemberEmail(member) : '') || userEmail}</strong>
                     </span>
                   </div>
                   {!isLoggedIn && (
