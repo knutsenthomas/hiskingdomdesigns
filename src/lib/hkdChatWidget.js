@@ -586,7 +586,7 @@ html.dark #hkd-chat-widget-root,body.dark #hkd-chat-widget-root,#hkd-chat-widget
 #hkd-chat-widget-root .hkd-chat-launcher .hc-ico-close{opacity:0;transform:rotate(-90deg) scale(.6)}
 #hkd-chat-widget-root.hc-open .hkd-chat-launcher .hc-ico-chat{opacity:0;transform:rotate(90deg) scale(.6)}
 #hkd-chat-widget-root.hc-open .hkd-chat-launcher .hc-ico-close{opacity:1;transform:none}
-#hkd-chat-widget-root .hc-badge{position:absolute;top:-2px;right:-2px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#c93636;color:#fff;font-size:12px;font-weight:700;line-height:22px;text-align:center;border:2px solid #fff;font-variant-numeric:tabular-nums;animation:hcPop .35s cubic-bezier(.34,1.56,.64,1)}
+#hkd-chat-widget-root .hc-badge{position:absolute;top:-2px;right:-2px;min-width:14px;height:22px;padding:0 4px;border-radius:11px;background:#c93636;color:#fff;font-size:12px;font-weight:700;box-sizing:content-box;display:inline-flex;align-items:center;justify-content:center;line-height:1;border:2px solid #fff;font-variant-numeric:tabular-nums;animation:hcPop .35s cubic-bezier(.34,1.56,.64,1)}
 #hkd-chat-widget-root .hc-badge[hidden]{display:none}
 @keyframes hcPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 
