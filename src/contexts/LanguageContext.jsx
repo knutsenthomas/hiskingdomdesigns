@@ -45,7 +45,13 @@ export const LanguageProvider = ({ children }) => {
       console.error('Failed to read language from localStorage:', e);
     }
 
-    // Fallback based on browser language
+    // Fallback based on browser language.
+    // Crawlers (Googlebot renders with en-US) must get the Norwegian default,
+    // otherwise the client overwrites the Norwegian server meta tags with English ones.
+    try {
+      const ua = navigator.userAgent || '';
+      if (/bot|crawler|spider|crawling|google-inspectiontool|lighthouse|headlesschrome/i.test(ua)) return 'no';
+    } catch (e) {}
     try {
       const browserLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
       if (browserLang.startsWith('es')) return 'es';
