@@ -11,9 +11,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Wishlists: Accessible for storing customer wishlist items
-    match /wishlists/{document=**} {
-      allow read, write: if true;
+    // Wishlists: keyed by the Wix member id (Wix login, no Firebase Auth).
+    // No listing or deleting, and only a bounded list of items can be stored,
+    // so nobody can dump all wishlists or fill the database with junk.
+    match /wishlists/{memberId} {
+      allow get: if memberId.matches('^[A-Za-z0-9-]{8,64}$');
+      allow list, delete: if false;
+      allow create, update: if memberId.matches('^[A-Za-z0-9-]{8,64}$') &&
+        request.resource.data.keys().hasOnly(['items']) &&
+        request.resource.data.items is list &&
+        request.resource.data.items.size() <= 200;
     }
 
     // Affiliate applications: contain personal data. Only accessed through /api/customer-data,
@@ -46,7 +53,13 @@ service cloud.firestore {
 
     // Checkout incident alerts: Write-only for logging frontend checkout errors, no public read or modification
     match /checkout_incidents/{incidentId} {
-      allow create: if true;
+      allow create: if request.resource.data.keys().hasOnly(['source', 'errorMessage', 'errorCode', 'details', 'cartItems', 'customerEmail', 'customerName', 'url', 'userAgent', 'timestamp', 'createdAt']) &&
+        request.resource.data.createdAt == request.time &&
+        (!('errorMessage' in request.resource.data) || request.resource.data.errorMessage == null || (request.resource.data.errorMessage is string && request.resource.data.errorMessage.size() <= 2000)) &&
+        (!('details' in request.resource.data) || request.resource.data.details == null || (request.resource.data.details is string && request.resource.data.details.size() <= 1100)) &&
+        (!('cartItems' in request.resource.data) || (request.resource.data.cartItems is list && request.resource.data.cartItems.size() <= 50)) &&
+        (!('userAgent' in request.resource.data) || (request.resource.data.userAgent is string && request.resource.data.userAgent.size() <= 600)) &&
+        (!('url' in request.resource.data) || (request.resource.data.url is string && request.resource.data.url.size() <= 600));
       allow read, update, delete: if false;
     }
   }
